@@ -2,6 +2,7 @@ package it.mensa.app.features.deals
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -44,6 +46,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -138,36 +145,19 @@ fun AddDealScreen(
         )
     }
 
-    // Start date picker
     if (showStartDatePicker) {
-        val pickerState = rememberDatePickerState(initialSelectedDateMillis = state.startDate.toEpochMilliseconds())
-        DatePickerDialog(
-            onDismissRequest = { showStartDatePicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    pickerState.selectedDateMillis?.let {
-                        viewModel.setStartDate(Instant.fromEpochMilliseconds(it))
-                    }
-                    showStartDatePicker = false
-                }) { Text("OK") }
-            },
-        ) { DatePicker(state = pickerState) }
+        DealDatePickerDialog(
+            current = state.startDate,
+            onPicked = viewModel::setStartDate,
+            onDismiss = { showStartDatePicker = false },
+        )
     }
-
-    // End date picker
     if (showEndDatePicker) {
-        val pickerState = rememberDatePickerState(initialSelectedDateMillis = state.endDate.toEpochMilliseconds())
-        DatePickerDialog(
-            onDismissRequest = { showEndDatePicker = false },
-            confirmButton = {
-                TextButton(onClick = {
-                    pickerState.selectedDateMillis?.let {
-                        viewModel.setEndDate(Instant.fromEpochMilliseconds(it))
-                    }
-                    showEndDatePicker = false
-                }) { Text("OK") }
-            },
-        ) { DatePicker(state = pickerState) }
+        DealDatePickerDialog(
+            current = state.endDate,
+            onPicked = viewModel::setEndDate,
+            onDismiss = { showEndDatePicker = false },
+        )
     }
 
     Scaffold(
@@ -308,29 +298,15 @@ fun AddDealScreen(
                     )
                 }
                 if (state.hasValidity) {
-                    OutlinedTextField(
+                    DateField(
+                        label = tr("app.deals.from", fallback = "Dal"),
                         value = formatInstantDisplay(state.startDate),
-                        onValueChange = {},
-                        label = { Text(tr("app.deals.from", fallback = "Dal")) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { showStartDatePicker = true },
-                        readOnly = true,
-                        trailingIcon = {
-                            Icon(Icons.Outlined.CalendarMonth, contentDescription = null)
-                        },
+                        onClick = { showStartDatePicker = true },
                     )
-                    OutlinedTextField(
+                    DateField(
+                        label = tr("app.deals.until", fallback = "Fino al"),
                         value = formatInstantDisplay(state.endDate),
-                        onValueChange = {},
-                        label = { Text(tr("app.deals.until", fallback = "Fino al")) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { showEndDatePicker = true },
-                        readOnly = true,
-                        trailingIcon = {
-                            Icon(Icons.Outlined.CalendarMonth, contentDescription = null)
-                        },
+                        onClick = { showEndDatePicker = true },
                     )
                 }
             }
@@ -538,6 +514,53 @@ private fun EligibilityDropdown(
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
+
+/**
+ * A validity date: the outlined field with its calendar icon, opening the
+ * picker ([onClick]) wherever it's tapped. A text field takes the pointer
+ * itself (a `clickable` on it never fired), so a transparent layer on top
+ * takes the tap, and is the one node TalkBack reads and activates.
+ */
+@Composable
+private fun DateField(label: String, value: String, onClick: () -> Unit) {
+    val choose = tr("addons.deals.add.field.pick_date", fallback = "Scegli la data")
+    Box(Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = {},
+            label = { Text(label) },
+            readOnly = true,
+            trailingIcon = { Icon(Icons.Outlined.CalendarMonth, contentDescription = null) },
+            modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
+        )
+        Box(
+            Modifier
+                .matchParentSize()
+                // Sotto i 8dp dell'etichetta, nella forma del campo: l'increspatura resta dentro il bordo.
+                .padding(top = 8.dp)
+                .clip(OutlinedTextFieldDefaults.shape)
+                .clickable(role = Role.Button, onClickLabel = choose, onClick = onClick)
+                .semantics { contentDescription = "$label, $value" },
+        )
+    }
+}
+
+/** The picker of a validity date: opens on [current]'s local date and changes only the date ([withPickedDate]). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DealDatePickerDialog(current: Instant, onPicked: (Instant) -> Unit, onDismiss: () -> Unit) {
+    val zone = remember { TimeZone.currentSystemDefault() }
+    val pickerState = rememberDatePickerState(initialSelectedDateMillis = pickerMillisOf(current, zone))
+    DatePickerDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = {
+                pickerState.selectedDateMillis?.let { onPicked(withPickedDate(current, it, zone)) }
+                onDismiss()
+            }) { Text("OK") }
+        },
+    ) { DatePicker(state = pickerState) }
+}
 
 private fun formatInstantDisplay(instant: Instant): String {
     return try {

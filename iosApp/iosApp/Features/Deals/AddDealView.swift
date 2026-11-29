@@ -65,10 +65,15 @@ final class AddDealViewModel {
             self.selectedEligibility = who
         }
 
-        if let s = d.starting, let e = d.ending {
+        // Anche con una sola delle due date: altrimenti la sezione si apriva
+        // spenta e, riaccesa, ripartiva dai valori di default invece che dalla
+        // data salvata, che cosi' non si poteva correggere.
+        if d.starting != nil || d.ending != nil {
             self.hasValidity = true
-            self.startDate = toDate(s)
-            self.endDate = toDate(e)
+            let start = d.starting.map(toDate) ?? .now
+            self.startDate = start
+            self.endDate = d.ending.map(toDate)
+                ?? Calendar.current.date(byAdding: .year, value: 1, to: start) ?? start
         }
     }
 
@@ -110,6 +115,13 @@ final class AddDealViewModel {
             error = tr(
                 "addons.deals.add.error.invalid_email",
                 fallback: "Email non valida"
+            )
+            return
+        }
+        if hasValidity && endDate < startDate {
+            error = tr(
+                "addons.deals.add.error.date_order",
+                fallback: "La data di fine deve essere successiva a quella di inizio"
             )
             return
         }

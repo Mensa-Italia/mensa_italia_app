@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
+import kotlinx.datetime.TimeZone
 
 // ─── UI state ────────────────────────────────────────────────────────────────
 
@@ -27,7 +28,7 @@ data class AddDealUiState(
     val position: LocationModel? = null,
     val hasValidity: Boolean = false,
     val startDate: Instant = Clock.System.now(),
-    val endDate: Instant = Instant.fromEpochMilliseconds(Clock.System.now().toEpochMilliseconds() + 365L * 24 * 3600 * 1000),
+    val endDate: Instant = defaultDealEnd(startDate),
     val details: String = "",
     val howToGet: String = "",
     val selectedEligibility: String = "active_members",
@@ -92,9 +93,10 @@ class AddDealViewModel(private val dealId: String?) : ViewModel() {
                     details = deal.details ?: "",
                     howToGet = deal.howToGet ?: "",
                     selectedEligibility = deal.who?.takeIf { w -> w.isNotEmpty() } ?: "active_members",
-                    hasValidity = startEpoch != null && endEpoch != null,
+                    // Basta una delle due date per avere la validita': l'altra prende il default.
+                    hasValidity = startEpoch != null || endEpoch != null,
                     startDate = startEpoch ?: Clock.System.now(),
-                    endDate = endEpoch ?: Instant.fromEpochMilliseconds(Clock.System.now().toEpochMilliseconds() + 365L * 24 * 3600 * 1000),
+                    endDate = endEpoch ?: defaultDealEnd(startEpoch ?: Clock.System.now()),
                 )
             }
             loadContact()
@@ -158,6 +160,14 @@ class AddDealViewModel(private val dealId: String?) : ViewModel() {
         if (!s.canSave || s.saving) return
         if (!s.emailLooksValid) {
             _state.update { it.copy(error = "Email non valida") }
+            return
+        }
+        if (s.hasValidity && endsBeforeStart(s.startDate, s.endDate, TimeZone.currentSystemDefault())) {
+            val message = koin.i18n.t(
+                "addons.deals.add.error.date_order",
+                "La data di fine deve essere successiva a quella di inizio",
+            )
+            _state.update { it.copy(error = message) }
             return
         }
         viewModelScope.launch {
