@@ -41,12 +41,20 @@ object LocalGroupFixtures {
     /** Whether the fixture member is an admin of the office (the admin area shows). */
     var admin: Boolean = false
 
+    /**
+     * Whether the fixture member is registered abroad: with no office chosen
+     * the tab is [LocalGroupState.NoRegion], the picker lists every office
+     * (Lombardia too) and any office chosen is "not yours" with no region to
+     * go back to.
+     */
+    var abroad: Boolean = false
+
     const val OFFICE_ID: String = "fixture-lombardia"
     private const val REGION = "Lombardia"
 
     private val office = LocalOfficeModel(
         id = OFFICE_ID,
-        name = "Mensa Lombardia",
+        name = REGION,
         region = REGION,
         slug = "lombardia",
         bio = "Il gruppo locale dei soci che vivono in Lombardia, da Milano a Sondrio. " +
@@ -85,40 +93,59 @@ object LocalGroupFixtures {
         "Riccardo Conti", "Elena Barbieri", "Francesco Testa", "Alice Serra", "Pietro Longo", "Giorgia Bianchi",
     )
 
-    /** The other offices of the picker, with the fixture one. */
+    /**
+     * The other offices of the picker, with the fixture one. Named like the
+     * real ones, after their region: "Piemonte e Valle d'Aosta" is the
+     * longest, the one that tests the tab's title.
+     */
     private val otherOffices = listOf(
-        LocalOfficeModel(id = "fixture-lazio", name = "Mensa Lazio", region = "Lazio", slug = "lazio", regionKey = "Lazio"),
-        LocalOfficeModel(id = "fixture-piemonte", name = "Mensa Piemonte", region = "Piemonte", slug = "piemonte", regionKey = "Piemonte"),
-        LocalOfficeModel(id = "fixture-puglia", name = "Mensa Puglia", region = "Puglia", slug = "puglia", regionKey = "Puglia"),
+        LocalOfficeModel(id = "fixture-lazio", name = "Lazio", region = "Lazio", slug = "lazio", regionKey = "Lazio"),
+        LocalOfficeModel(
+            id = "fixture-piemonte", name = "Piemonte e Valle d'Aosta", region = "Piemonte e Valle d'Aosta",
+            slug = "piemonte", regionKey = "Piemonte",
+        ),
+        LocalOfficeModel(id = "fixture-puglia", name = "Basilicata e Puglia", region = "Basilicata e Puglia", slug = "puglia", regionKey = "Puglia"),
     )
 
-    /** The other offices, by name (the fixture's own has its own row in the picker). */
-    internal fun offices(): List<LocalOfficeModel> = otherOffices.sortedBy { it.name }
+    /**
+     * The offices of the picker, by name: the other ones (the fixture's own
+     * has its own row), or all of them when the member is [abroad] and has none.
+     */
+    internal fun offices(): List<LocalOfficeModel> = pickable().sortedBy { it.name }
 
     /** Every office's name by id, the fixture's own included. */
     internal fun officeNames(): Map<String, String> = (otherOffices + office).associate { it.id to it.name }
+
+    /** The tab's state with [officeId] chosen (null: the member's own), as the repository publishes it. */
+    internal fun state(officeId: String? = null, now: Instant = Clock.System.now()): LocalGroupState =
+        if (abroad && officeId == null) LocalGroupState.NoRegion else LocalGroupState.Ready(snapshot(now, officeId))
 
     /**
      * The tab's snapshot, with events from next weekend on. With [officeId]
      * (one of [offices]) the snapshot is of that office, as after
      * [LocalGroupRepository.selectOffice]. The admin fixture also sits on the board.
+     * The [abroad] member has no own office: any office is an override with no [LocalGroupSnapshot.homeRegion].
      */
     internal fun snapshot(now: Instant = Clock.System.now(), officeId: String? = null): LocalGroupSnapshot {
-        val chosen = officeId?.let { id -> otherOffices.firstOrNull { it.id == id } }
+        val chosen = officeId?.let { id -> pickable().firstOrNull { it.id == id } }
         val base = ownSnapshot(now)
-        return if (chosen == null) {
-            base
-        } else {
-            base.copy(
+        val home = if (abroad) "" else REGION
+        return when {
+            chosen == null -> base
+            chosen.id == OFFICE_ID -> base.copy(isAdmin = false, isOverride = true, homeRegion = home)
+            else -> base.copy(
                 office = chosen,
                 regionKey = chosen.regionKey.orEmpty(),
                 stats = base.stats?.copy(id = chosen.id, localOffice = chosen.id, regionKey = chosen.regionKey.orEmpty(), membersActive = 188),
                 ranking = null,
                 isAdmin = false,
                 isOverride = true,
+                homeRegion = home,
             )
         }
     }
+
+    private fun pickable(): List<LocalOfficeModel> = if (abroad) otherOffices + office else otherOffices
 
     private fun ownSnapshot(now: Instant): LocalGroupSnapshot = LocalGroupSnapshot(
         office = office,
@@ -140,6 +167,7 @@ object LocalGroupFixtures {
         isAdmin = admin,
         regionKey = REGION,
         isBoard = admin,
+        homeRegion = REGION,
     )
 
     /** The association's figures: every office together. */
@@ -161,7 +189,7 @@ object LocalGroupFixtures {
     /** Every office's figures, most members first. */
     internal fun allOfficeStats(now: Instant = Clock.System.now()): List<LocalOfficeStatsModel> {
         val season = Season.label(Season.current(now))
-        return (offices() + office).mapIndexed { i, o ->
+        return (otherOffices.sortedBy { it.name } + office).mapIndexed { i, o ->
             LocalOfficeStatsModel(
                 id = o.id, localOffice = o.id, regionKey = o.regionKey.orEmpty(),
                 membersActive = listOf(412, 188, 301, 97)[i % 4], membersNew7d = i, membersNew30d = 3 + i * 2,

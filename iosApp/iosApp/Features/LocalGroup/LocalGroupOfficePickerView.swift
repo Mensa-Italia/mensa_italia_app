@@ -1,10 +1,10 @@
 import Shared
 import SwiftUI
 
-/// Board only: the sheet that picks which office the "Gruppo locale" tab
-/// shows for this session. The member's own office first, then every office
-/// by name; a checkmark on the current choice. Mirrors Android
-/// `LocalGroupOfficePicker`.
+/// The sheet, for every member, that picks which office the "Gruppo locale"
+/// tab shows (the repository keeps the choice across launches). The member's
+/// own office first, when they have one, then the other offices by name; a
+/// checkmark on the current choice. Mirrors Android `LocalGroupOfficePicker`.
 struct LocalGroupOfficePickerView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var store = LocalGroupStore.shared
@@ -28,10 +28,12 @@ struct LocalGroupOfficePickerView: View {
     var body: some View {
         NavigationStack {
             List {
-                if query.isEmpty {
+                // A member with no office of their own (abroad) has nothing to go back to:
+                // `listOffices()` already lists every office for them.
+                if query.isEmpty && store.hasHomeOffice {
                     Section {
                         row(title: tr("local_group.board.mine", fallback: "Il mio gruppo locale"),
-                            subtitle: nil,
+                            subtitle: store.homeRegion,
                             selected: store.selectedOfficeId == nil) { choose(nil) }
                     }
                 }

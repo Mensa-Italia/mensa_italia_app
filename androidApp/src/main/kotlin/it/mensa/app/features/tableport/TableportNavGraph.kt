@@ -1,5 +1,6 @@
 package it.mensa.app.features.tableport
 
+import android.net.Uri
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -13,22 +14,23 @@ import androidx.navigation.NavType
 import androidx.navigation.navArgument
 import androidx.navigation.compose.composable
 import it.mensa.app.features.tableport.medals.MedalCabinetScreen
+import it.mensa.app.features.tableport.medals.RegionMedalsScreen
 
 object TableportRoutes {
     const val PASSPORT = "tableport/passport"
     const val SCAN     = "tableport/scan"
     const val MEDALS   = "tableport/medals"
+    private const val REGION_MEDALS = "tableport/region_medals"
 
-    const val ARG_PAGE = "page"
+    const val ARG_REGION_KEY = "key"
+    const val ARG_REGION_NAME = "name"
 
-    /** [MEDALS] with the optional page to open on: `region` for "La mia regione". */
-    const val MEDALS_PATTERN = "$MEDALS?$ARG_PAGE={$ARG_PAGE}"
-    private const val PAGE_REGION = "region"
+    /** The medals of one region, whichever the member's is: the "Gruppo locale" tab's office. */
+    const val REGION_MEDALS_PATTERN = "$REGION_MEDALS?$ARG_REGION_KEY={$ARG_REGION_KEY}&$ARG_REGION_NAME={$ARG_REGION_NAME}"
 
-    /** The medal collection, on "La mia regione" when [region]. */
-    fun medals(region: Boolean = false): String = if (region) "$MEDALS?$ARG_PAGE=$PAGE_REGION" else MEDALS
-
-    internal fun isRegionPage(value: String?): Boolean = value == PAGE_REGION
+    /** [REGION_MEDALS_PATTERN] for the region [key] (a `RegionKey`), titled [name]. */
+    fun regionMedals(key: String, name: String): String =
+        "$REGION_MEDALS?$ARG_REGION_KEY=${Uri.encode(key)}&$ARG_REGION_NAME=${Uri.encode(name)}"
 }
 
 /**
@@ -38,6 +40,7 @@ object TableportRoutes {
  *  - [TableportRoutes.PASSPORT] → PassportScreen (skeuomorphic passport with stamps)
  *  - [TableportRoutes.SCAN]     → QrScannerScreen (CameraX + ML Kit QR detection)
  *  - [TableportRoutes.MEDALS]   → MedalCabinetScreen (the medal collection)
+ *  - [TableportRoutes.REGION_MEDALS_PATTERN] → RegionMedalsScreen (one region's medals)
  */
 fun NavGraphBuilder.tableportNavGraph(navController: NavController) {
     composable(
@@ -66,22 +69,30 @@ fun NavGraphBuilder.tableportNavGraph(navController: NavController) {
     }
 
     composable(
-        route = TableportRoutes.MEDALS_PATTERN,
+        route = TableportRoutes.MEDALS,
+        enterTransition = { slideInHorizontally(initialOffsetX = { it }, animationSpec = spring(0.8f, 300f)) + fadeIn() },
+        exitTransition = { slideOutHorizontally(targetOffsetX = { -it / 3 }, animationSpec = spring(0.8f, 300f)) + fadeOut() },
+        popEnterTransition = { slideInHorizontally(initialOffsetX = { -it / 3 }, animationSpec = spring(0.8f, 300f)) + fadeIn() },
+        popExitTransition = { slideOutHorizontally(targetOffsetX = { it }, animationSpec = spring(0.8f, 300f)) + fadeOut() },
+    ) {
+        MedalCabinetScreen(onNavigateBack = { navController.popBackStack() })
+    }
+
+    composable(
+        route = TableportRoutes.REGION_MEDALS_PATTERN,
         arguments = listOf(
-            navArgument(TableportRoutes.ARG_PAGE) {
-                type = NavType.StringType
-                nullable = true
-                defaultValue = null
-            },
+            navArgument(TableportRoutes.ARG_REGION_KEY) { type = NavType.StringType; defaultValue = "" },
+            navArgument(TableportRoutes.ARG_REGION_NAME) { type = NavType.StringType; defaultValue = "" },
         ),
         enterTransition = { slideInHorizontally(initialOffsetX = { it }, animationSpec = spring(0.8f, 300f)) + fadeIn() },
         exitTransition = { slideOutHorizontally(targetOffsetX = { -it / 3 }, animationSpec = spring(0.8f, 300f)) + fadeOut() },
         popEnterTransition = { slideInHorizontally(initialOffsetX = { -it / 3 }, animationSpec = spring(0.8f, 300f)) + fadeIn() },
         popExitTransition = { slideOutHorizontally(targetOffsetX = { it }, animationSpec = spring(0.8f, 300f)) + fadeOut() },
     ) { entry ->
-        MedalCabinetScreen(
+        RegionMedalsScreen(
+            regionKey = entry.arguments?.getString(TableportRoutes.ARG_REGION_KEY).orEmpty(),
+            regionName = entry.arguments?.getString(TableportRoutes.ARG_REGION_NAME).orEmpty(),
             onNavigateBack = { navController.popBackStack() },
-            initialRegion = TableportRoutes.isRegionPage(entry.arguments?.getString(TableportRoutes.ARG_PAGE)),
         )
     }
 

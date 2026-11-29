@@ -27,7 +27,13 @@ data class LocalGroupSnapshot(
     val office: LocalOfficeModel,
     /** The secretary (`isTheOfficer`) first, then the co-secretaries by name. */
     val admins: List<LocalOfficeAdminModel>,
-    /** The office's active links (no sections), in their `sort_order`. */
+    /**
+     * The office's active links, flat and ready to show as is: no sections,
+     * every link with `parent = ""`, in reading order (root rows by
+     * `sort_order`, a section's links in its place by their own `sort_order`;
+     * links of an inactive section left out, links of a missing one at the end).
+     * See [LocalGroupRepository.activeLinks].
+     */
     val links: List<LocalOfficeLinktreeRowModel>,
     /** The office's figures; null when the server has none (or didn't answer). */
     val stats: LocalOfficeStatsModel?,
@@ -43,15 +49,28 @@ data class LocalGroupSnapshot(
     val regionKey: String = "",
     /**
      * The signed-in member sits on the board (org chart group "consiglio")
-     * or has the `super` power: they can look at any office and at the
-     * association's figures ([LocalGroupRepository.selectOffice],
-     * [LocalGroupRepository.loadAssociationStats]).
+     * or has the `super` power: they can see the association's figures
+     * ([LocalGroupRepository.loadAssociationStats] and the rest). Switching
+     * to another office ([LocalGroupRepository.selectOffice]) is not tied to
+     * it: every member can.
      */
     val isBoard: Boolean = false,
-    /** True while the snapshot is of an office chosen with [LocalGroupRepository.selectOffice], not the member's own. */
+    /**
+     * True while the snapshot is of an office chosen with
+     * [LocalGroupRepository.selectOffice], not the member's own (for a member
+     * with no own office, every office they look at): the page says so with a
+     * banner, see [homeRegion].
+     */
     val isOverride: Boolean = false,
     /** True for super admins: they see every member who left. The office's secretaries see only the last [LocalGroupRules.EXITS_WINDOW_DAYS] days, so the page gives them no choice of period for the exits. */
     val canSeeOldExits: Boolean = false,
+    /**
+     * The region of the member's own local office (its `region`, or its `name` when that is blank);
+     * "" when the member has none (registered abroad, or the registry has no region for them).
+     * On a snapshot of the member's own office it is that office's. The banner over another
+     * office reads it ("sei iscritto a {homeRegion}") and offers the way back only when it is not empty.
+     */
+    val homeRegion: String = "",
 ) {
     /** The secretary, if the office has one. */
     val secretary: LocalOfficeAdminModel? get() = admins.firstOrNull { it.isTheOfficer }
@@ -68,7 +87,10 @@ sealed interface LocalGroupState {
     /** Nothing read yet, and nothing saved from an earlier read. */
     data object Loading : LocalGroupState
 
-    /** The registry has no region for the member (they live abroad, or it's unknown). */
+    /**
+     * The registry has no region for the member (they live abroad, or it's
+     * unknown). They can still pick an office with [LocalGroupRepository.selectOffice].
+     */
     data object NoRegion : LocalGroupState
 
     /** The region is known, but no local office has that `region_key`. */

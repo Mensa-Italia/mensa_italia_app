@@ -14,8 +14,13 @@ final class LocalGroupStore {
     private(set) var available = false
     /// True once `available` holds the repository's answer, not just the initial false.
     private(set) var availabilityKnown = false
-    /// The office chosen by a board member with `selectOffice`, nil while the
-    /// tab shows the member's own. In memory only, as in the repository.
+    /// True once the repository published anything but its first `Loading`:
+    /// from then on the toolbar menu stays, even on `NoRegion` / `NoOffice`
+    /// (that is where a member registered abroad picks an office).
+    private(set) var settled = false
+    /// The office chosen with `selectOffice`, nil while the tab shows the
+    /// member's own (or, with none, the empty state). Saved by the repository:
+    /// after a restart it is the last choice.
     private(set) var selectedOfficeId: String?
     /// The member's own office, from the last snapshot that was not an
     /// override: `listOffices()` leaves it out, the association page names it.
@@ -30,6 +35,7 @@ final class LocalGroupStore {
                 guard let state = value as? LocalGroupState else { return }
                 Task { @MainActor [weak self] in
                     self?.state = state
+                    if !(state is LocalGroupStateLoading) { self?.settled = true }
                     if let ready = state as? LocalGroupStateReady, !ready.snapshot.isOverride {
                         self?.ownOffice = ready.snapshot.office
                     }
@@ -66,8 +72,24 @@ final class LocalGroupStore {
         try? await koin.localGroup.refresh()
     }
 
-    /// Board only: shows `id`'s office in the tab for this session (nil goes
-    /// back to the member's own). Errors end up in `state`, as for `refresh`.
+    /// The region of the member's own office, "" when they have none (abroad,
+    /// or no office for their region). The snapshot carries it even when it
+    /// is of another office, which matters after a cold start on a restored
+    /// choice: `ownOffice` is still nil then.
+    var homeRegion: String {
+        if let snapshot { return snapshot.homeRegion }
+        guard let ownOffice else { return "" }
+        let region = ownOffice.region.trimmingCharacters(in: .whitespaces)
+        return region.isEmpty ? ownOffice.name.trimmingCharacters(in: .whitespaces) : region
+    }
+
+    /// The member has an office of their own to go back to: the picker's
+    /// "Il mio gruppo locale" row and the banner's way back depend on it.
+    var hasHomeOffice: Bool { !homeRegion.isEmpty }
+
+    /// Any member: shows `id`'s office in the tab instead of their own (nil
+    /// goes back to it, or to the empty state for a member with none). The
+    /// repository saves the choice. Errors end up in `state`, as for `refresh`.
     func selectOffice(_ id: String?) async {
         try? await koin.localGroup.selectOffice(officeId: id)
     }

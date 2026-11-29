@@ -5,8 +5,10 @@ import Shared
 /// a page pushed by view that then pushes by value (EventListView and
 /// DealListView do) scrambles the NavigationStack.
 enum LocalGroupRoute: Hashable {
+    /// The regions' ranking alone: the office's place is there.
     case leaderboard
-    case medals
+    /// The medals of the office's region, any region (`RegionMedalsView`).
+    case medals(regionKey: String, regionName: String)
     case newMembers(officeId: String)
     case event(id: String)
     case allEvents
@@ -26,9 +28,9 @@ extension View {
         navigationDestination(for: LocalGroupRoute.self) { route in
             switch route {
             case .leaderboard:
-                LeaderboardView()
-            case .medals:
-                MedalCabinetView(showRegion: true)
+                LeaderboardView(regionsOnly: true)
+            case .medals(let regionKey, let regionName):
+                RegionMedalsView(regionKey: regionKey, regionName: regionName)
             case .newMembers(let officeId):
                 LocalGroupNewMembersView(officeId: officeId)
             case .event(let id):

@@ -7,6 +7,7 @@ import it.mensa.shared.auth.AuthRepository
 import it.mensa.shared.config.FeatureFlags
 import it.mensa.shared.db.MensaDatabase
 import it.mensa.shared.time.Season
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -60,6 +61,35 @@ class RegionMedalsRepository(
             RegionMedalsState.build(rows, currentSeason(), json, meId)
         }
 
+    /** Whether region medals exist at all: the `region_medals_enabled` flag (or the fixtures). The "Gruppo locale" tab shows its medals row only then. */
+    val isEnabled: Boolean
+        get() = RegionMedalFixtures.enabled || flags.regionMedalsEnabled
+
+    /**
+     * The medals of [regionKey]'s region (a [RegionKey] / `LocalGroupSnapshot.regionKey`), whichever region the member is in:
+     * the "Gruppo locale" tab's page for the office on screen. Does not touch what [observe] publishes for the member's own region.
+     * Reads the network and saves the rows under the same per-region cache key; when the network fails it answers the saved rows,
+     * and throws only when there are none. With the fixtures on, the fixture rows whatever the key.
+     */
+    @Throws(Exception::class)
+    suspend fun load(regionKey: String): RegionMedalsState {
+        if (RegionMedalFixtures.enabled) {
+            return RegionMedalsState.build(RegionMedalFixtures.rows(currentSeason()), currentSeason(), json, MedalFixtures.ME_ID)
+        }
+        check(flags.regionMedalsEnabled) { "Region medals are off (region_medals_enabled)" }
+        val key = regionKey.trim()
+        check(key.isNotEmpty()) { "No region key: the office has no region" }
+        val rows = try {
+            fetchRows(key).also { saveRows(key, it) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
+            // Another region's page is read rarely: the rows saved last time beat an error.
+            readRows(key) ?: throw e
+        }
+        return RegionMedalsState.build(rows, currentSeason(), json, auth.currentUser.value?.id)
+    }
+
     /** Rereads the region and its medals. Throws on network errors; the last read stays. */
     @Throws(Exception::class)
     suspend fun refresh() {
@@ -75,8 +105,15 @@ class RegionMedalsRepository(
             held.value = Held(userId, null, null)
             return
         }
-        val rows: List<RegionMedalModel> = pb.fullList(COLLECTION, filter = "region_key = \"${key.replace("\"", "")}\"", sort = "-season,medal")
+        val rows = fetchRows(key)
         held.value = Held(userId, key, rows)
+        saveRows(key, rows)
+    }
+
+    private suspend fun fetchRows(key: String): List<RegionMedalModel> =
+        pb.fullList(COLLECTION, filter = "region_key = \"${key.replace("\"", "")}\"", sort = "-season,medal")
+
+    private suspend fun saveRows(key: String, rows: List<RegionMedalModel>) {
         runCatching {
             db.keyValueQueries.insertOrReplace(
                 key = rowsKey(key),
@@ -84,6 +121,12 @@ class RegionMedalsRepository(
             )
         }
     }
+
+    /** The rows saved for the region [key], null when none are (or they can't be read). */
+    private suspend fun readRows(key: String): List<RegionMedalModel>? = runCatching {
+        db.keyValueQueries.selectById(rowsKey(key)).awaitAsOneOrNull()?.value_
+            ?.let { json.decodeFromString(ListSerializer(RegionMedalModel.serializer()), it) }
+    }.getOrNull()
 
     /**
      * The key of the member's region: from their registry row, or the one
@@ -105,10 +148,7 @@ class RegionMedalsRepository(
     private suspend fun primeFromDisk(userId: String) {
         if (held.value?.userId == userId) return
         val key = readKey(userId)?.ifEmpty { null } ?: return
-        val rows = runCatching {
-            db.keyValueQueries.selectById(rowsKey(key)).awaitAsOneOrNull()?.value_
-                ?.let { json.decodeFromString(ListSerializer(RegionMedalModel.serializer()), it) }
-        }.getOrNull()
+        val rows = readRows(key)
         if (held.value?.userId != userId) held.value = Held(userId, key, rows)
     }
 

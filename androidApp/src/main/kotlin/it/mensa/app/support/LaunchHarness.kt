@@ -43,6 +43,7 @@ object LaunchHarness {
     const val EXTRA_REGION_MEDALS_FIXTURE = "mensa_region_medals_fixture"
     const val EXTRA_LOCAL_GROUP_FIXTURE = "mensa_local_group_fixture"
     const val EXTRA_LOCAL_GROUP_ADMIN = "mensa_local_group_admin"
+    const val EXTRA_LOCAL_GROUP_ABROAD = "mensa_local_group_abroad"
 
     /** Requested destination alias (e.g. `today`, `events`, `card`), or null. */
     var screen: String? = null
@@ -98,6 +99,7 @@ object LaunchHarness {
         // qui, prima che qualcuno osservi il repository.
         LocalGroupFixtures.enabled = extras.getString(EXTRA_LOCAL_GROUP_FIXTURE) == "1"
         LocalGroupFixtures.admin = extras.getString(EXTRA_LOCAL_GROUP_ADMIN) == "1"
+        LocalGroupFixtures.abroad = extras.getString(EXTRA_LOCAL_GROUP_ABROAD) == "1"
         if (isActive) {
             Logger.i("LaunchHarness", "configure", "active: screen=$screen autologin=${email != null}")
         }

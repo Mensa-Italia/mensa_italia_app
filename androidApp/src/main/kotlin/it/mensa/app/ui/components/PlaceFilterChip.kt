@@ -2,9 +2,12 @@ package it.mensa.app.ui.components
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
@@ -74,36 +77,42 @@ internal fun PlaceFilterChip(
         )
         DropdownMenuPopup(expanded = expanded, onDismissRequest = { expanded = false }) {
             val check: @Composable () -> Unit = { Icon(Icons.Filled.Check, contentDescription = null) }
-            DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 2)) {
-                DropdownMenuItem(
-                    selected = selected == null,
-                    onClick = { choose(null) },
-                    text = { Text(allLabel) },
-                    shapes = MenuDefaults.itemShape(0, 1),
-                    selectedLeadingIcon = check,
-                )
-            }
-            Spacer(Modifier.height(2.dp))
-            DropdownMenuGroup(shapes = MenuDefaults.groupShape(1, 2)) {
-                places.forEachIndexed { index, place ->
+            // A differenza di DropdownMenu, il popup expressive non scorre: 1 + 20
+            // regioni non stanno sullo schermo e le ultime restavano tagliate. Lo
+            // scroll sta dentro il popup, cosi' posizione e animazione restano sue
+            // e l'altezza e' limitata da quella della finestra.
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 2)) {
                     DropdownMenuItem(
-                        selected = selected == place.name,
-                        onClick = { choose(place.name) },
-                        text = { Text(place.name) },
-                        shapes = MenuDefaults.itemShape(index, places.size),
+                        selected = selected == null,
+                        onClick = { choose(null) },
+                        text = { Text(allLabel) },
+                        shapes = MenuDefaults.itemShape(0, 1),
                         selectedLeadingIcon = check,
-                        trailingIcon = if (showCounts) {
-                            {
-                                Text(
-                                    place.count.toString(),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        } else {
-                            null
-                        },
                     )
+                }
+                Spacer(Modifier.height(2.dp))
+                DropdownMenuGroup(shapes = MenuDefaults.groupShape(1, 2)) {
+                    places.forEachIndexed { index, place ->
+                        DropdownMenuItem(
+                            selected = selected == place.name,
+                            onClick = { choose(place.name) },
+                            text = { Text(place.name) },
+                            shapes = MenuDefaults.itemShape(index, places.size),
+                            selectedLeadingIcon = check,
+                            trailingIcon = if (showCounts) {
+                                {
+                                    Text(
+                                        place.count.toString(),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                        )
+                    }
                 }
             }
         }

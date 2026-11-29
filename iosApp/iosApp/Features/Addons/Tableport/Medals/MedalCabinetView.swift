@@ -31,12 +31,6 @@ struct MedalCabinetView: View {
     @State private var showInfo = false
     @State private var openSeasons = Set<Int>()
 
-    /// `showRegion`: opens on "La mia regione" (the "Gruppo locale" tab's
-    /// "Medaglie della regione"); without the region page it stays on "Le mie".
-    init(showRegion: Bool = false) {
-        _page = State(initialValue: showRegion ? .region : .mine)
-    }
-
     private var medals: [Medal] { store.medals }
     /// The season's medals first, then the permanent ones, as the grid lists them.
     private var shown: [Medal] {
@@ -46,8 +40,6 @@ struct MedalCabinetView: View {
     private var onRegion: Bool { region.available && page == .region }
 
     private var earnedCount: Int { medals.filter(\.isEarned).count }
-
-    private let columns = [GridItem(.adaptive(minimum: 150, maximum: 210), spacing: 16)]
 
     var body: some View {
         GeometryReader { geo in
@@ -115,115 +107,30 @@ struct MedalCabinetView: View {
 
     // MARK: - The region page
 
-    /// The ring of this season's medals, the rules, the ten medals in their
-    /// cases, then the earlier seasons folded under their headers. The filter
-    /// in the top bar applies to every season. Mirrors Android `regionPage`.
+    /// The member's region: its medals as `RegionMedalsBoard` draws them (the
+    /// same as `RegionMedalsView`), once read. The filter in the top bar
+    /// applies to every season. Mirrors Android `regionPage`.
     @ViewBuilder private var regionPage: some View {
-        if !region.loaded {
-            if region.failed {
-                Text(tr("medals.region.load_error", fallback: "Non riesco a leggere le medaglie della regione. Riprova più tardi."))
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity, minHeight: 240)
-            } else {
-                ProgressView().frame(maxWidth: .infinity, minHeight: 240)
-            }
+        if let content = region.content {
+            RegionMedalsBoard(content: content, matches: filter.matches, openSeasons: $openSeasons) { selected = $0 }
+        } else if region.failed {
+            Text(tr("medals.region.load_error", fallback: "Non riesco a leggere le medaglie della regione. Riprova più tardi."))
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: 240)
         } else {
-            if region.current.isEmpty {
-                Text(tr("medals.region.empty", fallback: "Le medaglie della regione arriveranno presto."))
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 32)
-            } else {
-                summaryGauge(
-                    of: region.current,
-                    headline: tr("medals.region.count_of", fallback: "{earned} su {total}",
-                                 ["earned": "\(region.earnedCount)", "total": "\(region.current.count)"]),
-                    caption: region.regionName.isEmpty
-                        ? tr("medals.region.count_caption_v2", fallback: "Medaglie di regione {season}", ["season": Season.shared.label(season: Int32(region.season))])
-                        : "\(region.regionName) · \(Season.shared.label(season: Int32(region.season)))",
-                    tiers: Medal.Tier.allCases.filter { $0 != .platinum }
-                )
-                RegionRules()
-                cases(region.current.filter(filter.matches))
-            }
-            if !region.past.isEmpty { regionSeasons }
+            ProgressView().frame(maxWidth: .infinity, minHeight: 240)
         }
-    }
-
-    /// The region's earlier seasons, each folded under its header.
-    private var regionSeasons: some View {
-        pastSeasons(
-            region.past.map { entry in
-                PastBlock(id: entry.season, label: Season.shared.label(season: Int32(entry.season)),
-                          medals: entry.medals, earned: entry.earnedCount)
-            }
-        )
-    }
-
-    /// One closed season, as the collapsible blocks list it.
-    private struct PastBlock: Identifiable {
-        let id: Int
-        let label: String
-        let medals: [Medal]
-        let earned: Int
     }
 
     /// "Annate": the member's seasonal medals in the seasons already closed.
     @ViewBuilder private var annate: some View {
         if !store.past.isEmpty {
-            pastSeasons(
-                store.past.map { PastBlock(id: $0.season, label: $0.label, medals: $0.medals, earned: $0.earnedCount) }
-            )
-        }
-    }
-
-    /// The earlier seasons under their small title, each folded under its header.
-    private func pastSeasons(_ blocks: [PastBlock]) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            sectionTitle(tr("medals.history.title", fallback: "Annate"))
-            ForEach(blocks) { block in
-                let open = openSeasons.contains(block.id)
-                SeasonHeader(
-                    label: block.label,
-                    summary: tr("medals.history.count", fallback: "{earned} di {total}",
-                                ["earned": "\(block.earned)", "total": "\(block.medals.count)"]),
-                    expanded: open
-                ) {
-                    withAnimation(.snappy) {
-                        if open { openSeasons.remove(block.id) } else { openSeasons.insert(block.id) }
-                    }
-                }
-                if open {
-                    LazyVGrid(columns: columns, spacing: 24) {
-                        ForEach(block.medals.filter(filter.matches)) { caseButton($0) }
-                    }
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// A small caps title over a group of cases.
-    private func sectionTitle(_ text: String) -> some View {
-        Text(text.uppercased())
-            .font(.caption2.weight(.semibold))
-            .tracking(2)
-            .foregroundStyle(.white.opacity(0.5))
-    }
-
-    /// The cases that pass the filter; a line when none does.
-    @ViewBuilder private func cases(_ list: [Medal]) -> some View {
-        if list.isEmpty {
-            Text(tr("medals.filter.empty", fallback: "Nessuna medaglia qui, per ora."))
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 32)
-        } else {
-            LazyVGrid(columns: columns, spacing: 24) {
-                ForEach(list) { caseButton($0) }
-            }
+            MedalPastSeasons(
+                blocks: store.past.map { MedalPastBlock(id: $0.season, label: $0.label, medals: $0.medals, earned: $0.earnedCount) },
+                matches: filter.matches,
+                open: $openSeasons
+            ) { selected = $0 }
         }
     }
 
@@ -290,8 +197,8 @@ struct MedalCabinetView: View {
     @ViewBuilder private func group(_ title: String, _ list: [Medal]) -> some View {
         if !list.isEmpty {
             VStack(alignment: .leading, spacing: 16) {
-                sectionTitle(title)
-                LazyVGrid(columns: columns, spacing: 24) {
+                MedalSectionTitle(text: title)
+                LazyVGrid(columns: MedalCaseGrid.columns, spacing: 24) {
                     ForEach(list) { caseButton($0) }
                 }
             }
@@ -326,25 +233,164 @@ struct MedalCabinetView: View {
     }
 
     private func caseButton(_ medal: Medal) -> some View {
-        Button {
-            selected = medal
-        } label: {
-            MedalCase(medal: medal)
-        }
-        .buttonStyle(CasePressStyle())
+        MedalCaseButton(medal: medal) { selected = $0 }
     }
 
     private var summary: some View {
-        summaryGauge(
-            of: medals,
+        MedalSummaryGauge(
+            list: medals,
             headline: tr("medals.count_of", fallback: "{earned} di {total}",
                          ["earned": "\(earnedCount)", "total": "\(medals.count)"]),
             caption: tr("medals.section.season", fallback: "Stagione {season}", ["season": store.seasonLabel]),
             tiers: Medal.Tier.allCases
         )
     }
+}
 
-    private func summaryGauge(of list: [Medal], headline: String, caption: String, tiers: [Medal.Tier]) -> some View {
+// MARK: - Pieces shared with `RegionMedalsView`
+
+/// A region's medals, read: the ring of this season's medals, the rules, the
+/// ten medals in their cases, then the earlier seasons folded under their
+/// headers. The cabinet's "La mia regione" page and `RegionMedalsView`.
+struct RegionMedalsBoard: View {
+    let content: RegionMedalsContent
+    /// The top bar's filter, when the page has one.
+    var matches: (Medal) -> Bool = { _ in true }
+    @Binding var openSeasons: Set<Int>
+    let onSelect: (Medal) -> Void
+
+    var body: some View {
+        if content.current.isEmpty {
+            Text(tr("medals.region.empty", fallback: "Le medaglie della regione arriveranno presto."))
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 32)
+        } else {
+            let season = Season.shared.label(season: Int32(content.season))
+            MedalSummaryGauge(
+                list: content.current,
+                headline: tr("medals.region.count_of", fallback: "{earned} su {total}",
+                             ["earned": "\(content.earnedCount)", "total": "\(content.current.count)"]),
+                caption: content.regionName.isEmpty
+                    ? tr("medals.region.count_caption_v2", fallback: "Medaglie di regione {season}", ["season": season])
+                    : "\(content.regionName) · \(season)",
+                tiers: Medal.Tier.allCases.filter { $0 != .platinum }
+            )
+            RegionRules()
+            MedalCaseGrid(list: content.current.filter(matches), onSelect: onSelect)
+        }
+        if !content.past.isEmpty {
+            MedalPastSeasons(
+                blocks: content.past.map { entry in
+                    MedalPastBlock(id: entry.season, label: Season.shared.label(season: Int32(entry.season)),
+                                   medals: entry.medals, earned: entry.earnedCount)
+                },
+                matches: matches,
+                open: $openSeasons,
+                onSelect: onSelect
+            )
+        }
+    }
+}
+
+/// One closed season, as the collapsible blocks list it.
+struct MedalPastBlock: Identifiable {
+    let id: Int
+    let label: String
+    let medals: [Medal]
+    let earned: Int
+}
+
+/// The earlier seasons under their small title, each folded under its header.
+struct MedalPastSeasons: View {
+    let blocks: [MedalPastBlock]
+    let matches: (Medal) -> Bool
+    @Binding var open: Set<Int>
+    let onSelect: (Medal) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            MedalSectionTitle(text: tr("medals.history.title", fallback: "Annate"))
+            ForEach(blocks) { block in
+                let isOpen = open.contains(block.id)
+                SeasonHeader(
+                    label: block.label,
+                    summary: tr("medals.history.count", fallback: "{earned} di {total}",
+                                ["earned": "\(block.earned)", "total": "\(block.medals.count)"]),
+                    expanded: isOpen
+                ) {
+                    withAnimation(.snappy) {
+                        if isOpen { open.remove(block.id) } else { open.insert(block.id) }
+                    }
+                }
+                if isOpen {
+                    LazyVGrid(columns: MedalCaseGrid.columns, spacing: 24) {
+                        ForEach(block.medals.filter(matches)) { MedalCaseButton(medal: $0, onSelect: onSelect) }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// The cases that pass the filter; a line when none does.
+struct MedalCaseGrid: View {
+    static let columns = [GridItem(.adaptive(minimum: 150, maximum: 210), spacing: 16)]
+
+    let list: [Medal]
+    let onSelect: (Medal) -> Void
+
+    var body: some View {
+        if list.isEmpty {
+            Text(tr("medals.filter.empty", fallback: "Nessuna medaglia qui, per ora."))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 32)
+        } else {
+            LazyVGrid(columns: Self.columns, spacing: 24) {
+                ForEach(list) { MedalCaseButton(medal: $0, onSelect: onSelect) }
+            }
+        }
+    }
+}
+
+/// A small caps title over a group of cases.
+struct MedalSectionTitle: View {
+    let text: String
+
+    var body: some View {
+        Text(text.uppercased())
+            .font(.caption2.weight(.semibold))
+            .tracking(2)
+            .foregroundStyle(.white.opacity(0.5))
+    }
+}
+
+/// A medal in its case; tapping it brings it out.
+struct MedalCaseButton: View {
+    let medal: Medal
+    let onSelect: (Medal) -> Void
+
+    var body: some View {
+        Button {
+            onSelect(medal)
+        } label: {
+            MedalCase(medal: medal)
+        }
+        .buttonStyle(CasePressStyle())
+    }
+}
+
+/// The ring of earned medals, the count, the caption and one figure per metal.
+struct MedalSummaryGauge: View {
+    let list: [Medal]
+    let headline: String
+    let caption: String
+    let tiers: [Medal.Tier]
+
+    var body: some View {
         let earned = list.filter(\.isEarned).count
         let gold = Medal.Tier.gold.metal
         return HStack(spacing: 18) {

@@ -58,6 +58,11 @@ import kotlinx.serialization.json.Json
  * SQLite (KeyValue), so after a cold start the tab shows at once and
  * [refresh] only brings it up to date.
  *
+ * Any member can look at another office instead ([selectOffice]); the
+ * choice and that office's last snapshot are saved too, so the tab comes
+ * back on it after a restart (a member registered abroad, who has no office
+ * of their own, would otherwise pick again at every launch).
+ *
  * Off unless the `local_group_enabled` flag is on ([observeAvailable]). With
  * [LocalGroupFixtures.enabled] everything answers made-up data and the
  * network is never touched.
@@ -78,11 +83,23 @@ class LocalGroupRepository(
 
     private val held = MutableStateFlow<Held?>(null)
 
-    /** A board member's choice of office, for one user: the next member to sign in must not inherit it. */
+    /** A member's choice of office, for one user: the next member to sign in must not inherit it. */
     private data class Choice(val userId: String, val officeId: String)
 
-    /** The office a board member chose to look at instead of their own; in memory only, so it resets when the app closes. */
+    /** The office the member chose to look at instead of their own; saved per user ([selectedKey]) and restored by [restoreChoice]. */
     private val override = MutableStateFlow<Choice?>(null)
+
+    /** The user whose saved choice was already read into [override] in this process: it is read once, then memory wins. */
+    private var restoredFor: String? = null
+
+    /** Bumped by every [selectOffice]: a restore that read the disk before it must not undo it. */
+    private var choiceVersion = 0
+
+    /**
+     * The region of the member's own office (user id to [LocalGroupSnapshot.homeRegion], "" for none),
+     * so an override snapshot does not resolve it again at every refresh. A successful own refresh rewrites it.
+     */
+    private var homeRegionCache: Pair<String, String>? = null
 
     /** [override] as the signed-in member sees it: null for their own office. */
     private val selected: StateFlow<String?> by lazy {
@@ -112,8 +129,8 @@ class LocalGroupRepository(
     private val fixtureOverride = MutableStateFlow<String?>(null)
 
     private val fixtureState: StateFlow<LocalGroupState> by lazy {
-        fixtureOverride.map { chosen -> LocalGroupState.Ready(LocalGroupFixtures.snapshot(officeId = chosen)) }
-            .stateIn(scope, SharingStarted.Eagerly, LocalGroupState.Ready(LocalGroupFixtures.snapshot()))
+        fixtureOverride.map { chosen -> LocalGroupFixtures.state(officeId = chosen) }
+            .stateIn(scope, SharingStarted.Eagerly, LocalGroupFixtures.state())
     }
 
     /**
@@ -135,13 +152,18 @@ class LocalGroupRepository(
      * people) comes back empty or null; only a failure to resolve the
      * office makes the state [LocalGroupState.Failed], with the last
      * snapshot in it. Network errors never throw: they end up in the state.
+     *
+     * The first call for a user in this process restores the office they
+     * chose last time ([selectOffice]) and loads that one instead.
      */
     @Throws(Exception::class)
     suspend fun refresh() {
         if (LocalGroupFixtures.enabled) return
         if (!flags.localGroupEnabled) return
         val user = auth.currentUser.value ?: return
+        restoreChoice(user.id)
         chosenFor(user.id)?.let { chosen ->
+            primeOverrideFromDisk(user.id, chosen)
             refreshOverride(chosen, user)
             return
         }
@@ -155,18 +177,22 @@ class LocalGroupRepository(
             return
         }
         val (key, office) = resolved ?: run {
+            homeRegionCache = user.id to ""
             publishOwn(user.id, LocalGroupState.NoRegion)
             return
         }
         if (office == null) {
+            homeRegionCache = user.id to ""
             publishOwn(user.id, LocalGroupState.NoOffice)
             return
         }
         ownOffice = user.id to office.id
-        val snapshot = load(office, key, user)
+        val home = homeRegionOf(office)
+        homeRegionCache = user.id to home
+        val snapshot = load(office, key, user).copy(homeRegion = home)
         // Still the member's own office on screen? A switch made meanwhile wins.
         publishOwn(user.id, LocalGroupState.Ready(snapshot))
-        save(user.id, snapshot)
+        save(snapshotKey(user.id), snapshot)
     }
 
     // ---- Admin area ----
@@ -253,32 +279,48 @@ class LocalGroupRepository(
         return pb.getBytes("/api/cs/local-office/$officeId/members-export", query)
     }
 
-    // ---- Board: other offices and the association ----
+    // ---- Other offices (any member) and the association (board) ----
 
-    /** The id of the office chosen with [selectOffice], null while the tab shows the member's own. */
+    /**
+     * The id of the office chosen with [selectOffice], null while the tab
+     * shows the member's own (or, with none, [LocalGroupState.NoRegion] /
+     * [LocalGroupState.NoOffice]). After a restart it is the saved choice as
+     * soon as the first [refresh] restores it.
+     */
     fun observeSelectedOffice(): StateFlow<String?> = if (LocalGroupFixtures.enabled) fixtureOverride.asStateFlow() else selected
 
     /**
-     * Shows [officeId] in the tab instead of the member's own office (null
-     * goes back to it). For board members and super only: the caller checks
-     * [LocalGroupSnapshot.isBoard]. In memory only: closing the app comes
-     * back to the member's office. The chosen office is never saved to disk.
+     * Shows [officeId] in the tab instead of the member's own office (null,
+     * or the member's own id, goes back to it). For every signed-in member,
+     * board or not; a member registered abroad picks their office this way.
+     * The choice is saved per user and survives a restart; the snapshot then
+     * has [LocalGroupSnapshot.isOverride] and [LocalGroupSnapshot.homeRegion]
+     * for the "not your region" banner.
      */
     @Throws(Exception::class)
     suspend fun selectOffice(officeId: String?) {
         if (LocalGroupFixtures.enabled) {
-            fixtureOverride.value = officeId?.takeIf { it.isNotBlank() && it != LocalGroupFixtures.OFFICE_ID }
+            fixtureOverride.value = officeId?.takeIf {
+                it.isNotBlank() && (LocalGroupFixtures.abroad || it != LocalGroupFixtures.OFFICE_ID)
+            }
             return
         }
         val user = auth.currentUser.value ?: return
         val chosen = officeId?.takeIf { it.isNotBlank() && it != ownOfficeIdFor(user.id) }
         override.value = chosen?.let { Choice(user.id, it) }
+        // An explicit choice beats the one saved last time: nothing left to restore.
+        restoredFor = user.id
+        choiceVersion++
+        writeValue(selectedKey(user.id), chosen.orEmpty())
         // The page shows its loader until the chosen office is in: the old one must not linger.
         publish(user.id, LocalGroupState.Loading)
         refresh()
     }
 
-    /** The other offices, by name: the picker of [selectOffice]. The member's own is not in it, it has its own row. */
+    /**
+     * The other offices, by name: the picker of [selectOffice]. The member's
+     * own is not in it, it has its own row; a member with no own office gets them all.
+     */
     @Throws(Exception::class)
     suspend fun listOffices(): List<LocalOfficeModel> {
         if (LocalGroupFixtures.enabled) return LocalGroupFixtures.offices()
@@ -318,7 +360,11 @@ class LocalGroupRepository(
         return pb.fullList<LocalOfficeStatsModel>(STATS, sort = "-members_active").sortedByDescending { it.membersActive }
     }
 
-    /** Loads the chosen office like [refresh] does the member's own, without touching the disk cache. */
+    /**
+     * Loads the chosen office like [refresh] does the member's own, with the
+     * member's [LocalGroupSnapshot.homeRegion]. Its snapshot goes under its own
+     * key: the own office's saved snapshot stays the member's own.
+     */
     private suspend fun refreshOverride(officeId: String, user: UserModel) {
         val office = try {
             allOffices().firstOrNull { it.id == officeId }
@@ -328,14 +374,69 @@ class LocalGroupRepository(
             publishOverride(user.id, officeId, LocalGroupState.Failed(e.message, lastOverrideSnapshot(user.id, officeId)))
             return
         }
-        if (office == null) {
-            override.value = null
+        val home = homeRegionFor(user.id)
+        // Gone from the server, or the member's own after all (its id unknown when it was chosen): back to theirs.
+        if (office == null || office.id == ownOfficeIdFor(user.id)) {
+            if (chosenFor(user.id) == officeId) clearChoice(user.id)
             refresh()
             return
         }
-        val snapshot = load(office, officeRegionKey(office).orEmpty(), user).copy(isOverride = true)
-        // Still the chosen office? A later choice (or "back to mine") wins.
-        publishOverride(user.id, officeId, LocalGroupState.Ready(snapshot))
+        val snapshot = load(office, officeRegionKey(office).orEmpty(), user).copy(isOverride = true, homeRegion = home)
+        // Still the chosen office? A later choice (or "back to mine") wins, and its snapshot is not saved.
+        if (chosenFor(user.id) != officeId) return
+        publish(user.id, LocalGroupState.Ready(snapshot))
+        save(overrideSnapshotKey(user.id), snapshot)
+    }
+
+    /** Forgets the chosen office, in memory and on disk, with its saved snapshot. */
+    private suspend fun clearChoice(userId: String) {
+        if (chosenFor(userId) != null) override.value = null
+        writeValue(selectedKey(userId), "")
+        writeValue(overrideSnapshotKey(userId), "")
+    }
+
+    /** Reads the choice saved for [userId] into [override], once per process per user; a choice already in memory wins. */
+    private suspend fun restoreChoice(userId: String) {
+        if (restoredFor == userId) return
+        restoredFor = userId
+        if (override.value?.userId == userId) return
+        val version = choiceVersion
+        val saved = readValue(selectedKey(userId))?.takeIf { it.isNotBlank() } ?: return
+        // A [selectOffice] made while the disk was read wins, "back to mine" included.
+        if (version == choiceVersion && override.value?.userId != userId) override.value = Choice(userId, saved)
+    }
+
+    /** Publishes the chosen office's saved snapshot while nothing for [userId] is in memory (the cold start on a restored choice). */
+    private suspend fun primeOverrideFromDisk(userId: String, officeId: String) {
+        if (held.value?.userId == userId) return
+        val saved = readOverrideSnapshot(userId, officeId) ?: return
+        if (held.value?.userId != userId && chosenFor(userId) == officeId) publish(userId, LocalGroupState.Ready(saved))
+    }
+
+    /**
+     * The region of the member's own office for an override snapshot: memory,
+     * else the saved own snapshot, else the network (registry row -> key ->
+     * office). A failure counts as "none" and is not cached, so a later
+     * refresh tries again; it never fails the override.
+     */
+    private suspend fun homeRegionFor(userId: String): String {
+        homeRegionCache?.takeIf { it.first == userId }?.let { return it.second }
+        val resolved = optional(null) { resolveHomeRegion(userId) } ?: return ""
+        // An own refresh that ended meanwhile knows better.
+        if (homeRegionCache?.first != userId) homeRegionCache = userId to resolved
+        return homeRegionCache?.second ?: resolved
+    }
+
+    private suspend fun resolveHomeRegion(userId: String): String {
+        ownOfficeIdFor(userId)?.let { id -> allOffices().firstOrNull { it.id == id } }?.let { return homeRegionOf(it) }
+        readSnapshot(userId)?.let { saved ->
+            if (ownOfficeIdFor(userId) == null) ownOffice = userId to saved.office.id
+            return homeRegionOf(saved.office)
+        }
+        val office = resolveKey(userId)?.let { findOffice(it) } ?: return ""
+        // Known now: the picker leaves it out and choosing it means "back to mine".
+        if (ownOfficeIdFor(userId) == null) ownOffice = userId to office.id
+        return homeRegionOf(office)
     }
 
     /** Publishes a state of the member's own office, unless another office was chosen meanwhile. */
@@ -352,9 +453,9 @@ class LocalGroupRepository(
     private suspend fun lastOwnSnapshot(userId: String): LocalGroupSnapshot? =
         heldSnapshot(userId)?.takeUnless { it.isOverride } ?: readSnapshot(userId)
 
-    /** The last snapshot of the chosen [officeId], if that is what memory holds; never another office's. */
-    private fun lastOverrideSnapshot(userId: String, officeId: String): LocalGroupSnapshot? =
-        heldSnapshot(userId)?.takeIf { it.isOverride && it.office.id == officeId }
+    /** The last snapshot of the chosen [officeId]: memory's, else the saved one; never another office's. */
+    private suspend fun lastOverrideSnapshot(userId: String, officeId: String): LocalGroupSnapshot? =
+        heldSnapshot(userId)?.takeIf { it.isOverride && it.office.id == officeId } ?: readOverrideSnapshot(userId, officeId)
 
     private fun heldSnapshot(userId: String): LocalGroupSnapshot? =
         when (val current = held.value?.takeIf { it.userId == userId }?.state) {
@@ -477,14 +578,24 @@ class LocalGroupRepository(
         if (held.value?.userId != userId) publish(userId, primed)
     }
 
+    /** The saved snapshot of the member's own office; one saved before [LocalGroupSnapshot.homeRegion] existed gets it here. */
     private suspend fun readSnapshot(userId: String): LocalGroupSnapshot? =
-        readValue(snapshotKey(userId))?.let { raw ->
+        decodeSnapshot(snapshotKey(userId))?.let { saved ->
+            if (saved.homeRegion.isEmpty()) saved.copy(homeRegion = homeRegionOf(saved.office)) else saved
+        }
+
+    /** The saved snapshot of the chosen office, only if it is [officeId]'s. */
+    private suspend fun readOverrideSnapshot(userId: String, officeId: String): LocalGroupSnapshot? =
+        decodeSnapshot(overrideSnapshotKey(userId))?.takeIf { it.isOverride && it.office.id == officeId }
+
+    private suspend fun decodeSnapshot(key: String): LocalGroupSnapshot? =
+        readValue(key)?.takeIf { it.isNotEmpty() }?.let { raw ->
             runCatching { json.decodeFromString(LocalGroupSnapshot.serializer(), raw) }.getOrNull()
         }
 
-    private suspend fun save(userId: String, snapshot: LocalGroupSnapshot) {
+    private suspend fun save(key: String, snapshot: LocalGroupSnapshot) {
         val raw = runCatching { json.encodeToString(LocalGroupSnapshot.serializer(), snapshot) }.getOrNull() ?: return
-        writeValue(snapshotKey(userId), raw)
+        writeValue(key, raw)
     }
 
     private suspend fun readValue(key: String): String? =
@@ -496,6 +607,12 @@ class LocalGroupRepository(
 
     private fun keyKey(userId: String) = "$CACHE_KEY_PREFIX.key.$userId"
     private fun snapshotKey(userId: String) = "$CACHE_KEY_PREFIX.snapshot.$userId"
+
+    /** The id of the office chosen with [selectOffice]; "" (or missing) for the member's own. */
+    private fun selectedKey(userId: String) = "$CACHE_KEY_PREFIX.selected.$userId"
+
+    /** The last snapshot of the chosen office: never under [snapshotKey], which keeps the member's own. */
+    private fun overrideSnapshotKey(userId: String) = "$CACHE_KEY_PREFIX.selectedSnapshot.$userId"
 
     internal companion object {
         const val STATS = "local_office_stats"
@@ -539,6 +656,9 @@ class LocalGroupRepository(
             return RegionKey.of(mapped)
         }
 
+        /** [LocalGroupSnapshot.homeRegion] for [office] as the member's own: its `region`, or its `name` when that is blank. */
+        fun homeRegionOf(office: LocalOfficeModel): String = office.region.trim().ifEmpty { office.name.trim() }
+
         /** True when [event] is the office's: its `local_office`, or placed in its region. */
         fun belongsTo(event: EventModel, officeId: String, key: String?): Boolean =
             event.localOfficeId == officeId || (key != null && RegionKey.of(event.position?.state) == key)
@@ -547,9 +667,38 @@ class LocalGroupRepository(
         fun sortAdmins(admins: List<LocalOfficeAdminModel>): List<LocalOfficeAdminModel> =
             admins.sortedWith(compareByDescending<LocalOfficeAdminModel> { it.isTheOfficer }.thenBy { it.name.lowercase() })
 
-        /** The active links, no sections, in their order. */
-        fun activeLinks(rows: List<LocalOfficeLinktreeRowModel>): List<LocalOfficeLinktreeRowModel> =
-            rows.filter { it.active && it.kind != "section" && it.url.isNotBlank() }.sortedBy { it.sortOrder }
+        /**
+         * The office's links as one flat list every page can show as is: no
+         * sections, each link with `parent = ""`, in reading order. The tree is
+         * walked from the root rows by `sort_order`: a link is emitted, an active
+         * section emits its own rows (by their `sort_order`, nested sections the
+         * same way). An inactive section hides everything inside it. Rows whose
+         * `parent` is no section in [rows] (a section deleted or unreadable) are
+         * kept, walked the same way, after the tree. Only active links with a url.
+         *
+         * The pages used to preview only root links and to offer "see all" from
+         * the sections: with the sections dropped and the children's `parent`
+         * kept, an office whose links were all inside sections showed none.
+         */
+        fun activeLinks(rows: List<LocalOfficeLinktreeRowModel>): List<LocalOfficeLinktreeRowModel> {
+            val sectionIds = rows.filter { it.kind == SECTION }.map { it.id }.toSet()
+            val byParent = rows.groupBy { it.parent.trim() }.mapValues { (_, it) -> it.sortedBy { row -> row.sortOrder } }
+            val out = mutableListOf<LocalOfficeLinktreeRowModel>()
+            val visited = mutableSetOf<String>()
+            fun walk(level: List<LocalOfficeLinktreeRowModel>) {
+                level.forEach { row ->
+                    when {
+                        row.kind != SECTION -> if (row.active && row.url.isNotBlank()) out += row.copy(parent = "")
+                        row.active && visited.add(row.id) -> walk(byParent[row.id].orEmpty())
+                    }
+                }
+            }
+            walk(byParent[""].orEmpty())
+            walk(rows.filter { it.parent.isNotBlank() && it.parent.trim() !in sectionIds }.sortedBy { it.sortOrder })
+            return out
+        }
+
+        private const val SECTION = "section"
 
         fun isAdmin(user: UserModel, admins: List<LocalOfficeAdminModel>): Boolean =
             Powers.has(user.powers, Powers.SUPER) || admins.any { it.user == user.id }

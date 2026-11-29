@@ -56,11 +56,11 @@ import java.util.Locale
 
 /**
  * The office's cover (or the building placeholder), then its name and bio.
- * [showRegion] adds the region under the name (the "Gruppo locale" tab;
- * LocalOfficeScreen keeps it off, as before).
+ * Without [showName] only the cover and the bio: the "Gruppo locale" tab
+ * already names the office in its top bar.
  */
 @Composable
-internal fun LocalOfficeHero(office: LocalOfficeModel, showRegion: Boolean = false) {
+internal fun LocalOfficeHero(office: LocalOfficeModel, showName: Boolean = true) {
     Column(Modifier.fillMaxWidth()) {
         // ── Hero image ──────────────────────────────────────────
         val coverUrl = if (office.image.isEmpty()) null
@@ -95,25 +95,22 @@ internal fun LocalOfficeHero(office: LocalOfficeModel, showRegion: Boolean = fal
             }
         }
 
-        // ── Identity (name + region + bio) ──────────────────────
+        // ── Identity (name + bio) ───────────────────────────────
+        // Senza nome e senza bio non resta niente: niente spazio vuoto sotto l'immagine.
+        if (!showName && office.bio.isBlank()) return@Column
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text(
-                office.name,
-                style = MaterialTheme.typography.headlineSmall.copy(
-                    fontWeight = FontWeight.SemiBold,
-                ),
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            if (showRegion && office.region.isNotBlank()) {
+            if (showName) {
                 Text(
-                    office.region,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    office.name,
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
             }
             if (office.bio.isNotBlank()) {
@@ -121,7 +118,7 @@ internal fun LocalOfficeHero(office: LocalOfficeModel, showRegion: Boolean = fal
                     office.bio,
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 6.dp),
+                    modifier = Modifier.padding(top = if (showName) 6.dp else 0.dp),
                 )
             }
         }
@@ -177,15 +174,21 @@ internal fun GroupedCard(horizontalPadding: Dp = 16.dp, content: @Composable () 
 
 // ─── Linktree ────────────────────────────────────────────────────────────────
 
+/**
+ * The links [LinktreeGroup] can preview, in their order: the root ones (not
+ * inside a section) of kind "link". The "Gruppo locale" tab shows its
+ * "Contatti" only when there is one.
+ */
+internal fun linktreeRootLinks(linktree: List<LocalOfficeLinktreeRowModel>): List<LocalOfficeLinktreeRowModel> =
+    linktree.sortedBy { it.sortOrder }.filter { it.parent.isEmpty() && it.kind == "link" }
+
 @Composable
 internal fun LinktreeGroup(
     linktree: List<LocalOfficeLinktreeRowModel>,
     onLinkClick: (String) -> Unit,
     horizontalPadding: Dp = 16.dp,
 ) {
-    val sorted = linktree.sortedBy { it.sortOrder }
-    val rootLinks = sorted.filter { it.parent.isEmpty() && it.kind == "link" }
-    val preview = rootLinks.take(2)
+    val preview = linktreeRootLinks(linktree).take(2)
     if (preview.isEmpty()) return
 
     GroupedCard(horizontalPadding) {

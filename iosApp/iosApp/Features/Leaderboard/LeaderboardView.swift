@@ -4,8 +4,9 @@ import SwiftUI
 
 /// The members' ranking: where the member stands and how far the next place
 /// is, then the first ten. System list and chart throughout, so it takes the
-/// platform's look (Liquid Glass bars on iOS 26). Mirrors Android
-/// `LeaderboardScreen`.
+/// platform's look (Liquid Glass bars on iOS 26). With `regionsOnly` (the
+/// "Gruppo locale" tab) only the regions' ranking, with no switch and none
+/// of the member's own parts. Mirrors Android `LeaderboardScreen`.
 struct LeaderboardView: View {
     private static let podiumSize = 3
     /// Without a hinge, narrower than this the page is one column, as on a phone.
@@ -13,6 +14,8 @@ struct LeaderboardView: View {
     /// Soci, regioni, segretari: one page, one switch at the top.
     private enum Board: Hashable { case members, regions, secretaries }
 
+    /// Fixed on the regions' ranking: no switch, no member's place, no settings.
+    private let regionsOnly: Bool
     @State private var store = LeaderboardStore.shared
     @State private var showInfo = false
     @State private var showSettings = false
@@ -25,8 +28,17 @@ struct LeaderboardView: View {
     /// opened from here goes back to it.
     @Environment(\.colorScheme) private var appScheme
 
-    /// The rankings switched on in `configs`, in the switch's order.
-    private var kinds: [LeaderboardKind] { koin.featureFlags.enabledLeaderboards() }
+    init(regionsOnly: Bool = false) {
+        self.regionsOnly = regionsOnly
+    }
+
+    /// The rankings switched on in `configs`, in the switch's order; only the
+    /// regions' with `regionsOnly`. The switch, the members' parts, the
+    /// settings and the sheets all follow from it.
+    private var kinds: [LeaderboardKind] {
+        let enabled = koin.featureFlags.enabledLeaderboards()
+        return regionsOnly ? enabled.filter { $0 == .regions } : enabled
+    }
     private var boards: [Board] {
         kinds.compactMap { kind in
             if kind == .members { return .members }

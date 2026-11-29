@@ -80,36 +80,41 @@ struct LocalOfficeHero: View {
 
 // MARK: - Kicker, name, bio
 
-/// "GRUPPO LOCALE", the office's name in the serif title and its bio, under the hero.
+/// "GRUPPO LOCALE", the office's name in the serif title and its bio, under
+/// the hero; only the bio (or nothing) with `showsHeading: false`.
 struct LocalOfficeIntro: View {
     let office: LocalOfficeModel
-    /// The eyebrow above the name; nil keeps "GRUPPO LOCALE" (the office
-    /// page). The local group tab passes the region, its title already says
-    /// "Gruppo locale".
-    var kicker: String? = nil
+    /// False leaves only the bio: the local group tab already names the
+    /// office in its navigation title, and a second title under the hero
+    /// would repeat it. The office page keeps the default.
+    var showsHeading = true
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text((kicker ?? tr("local_office.kicker", fallback: "GRUPPO LOCALE")).uppercased())
-                .font(.caption2.weight(.semibold))
-                .tracking(1.8)
-                .foregroundStyle(AppTheme.Colors.brandTintAdaptive)
+        if showsHeading || !office.bio.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                if showsHeading {
+                    Text(tr("local_office.kicker", fallback: "GRUPPO LOCALE").uppercased())
+                        .font(.caption2.weight(.semibold))
+                        .tracking(1.8)
+                        .foregroundStyle(AppTheme.Colors.brandTintAdaptive)
 
-            Text(office.name)
-                .font(.system(.largeTitle, design: .serif).weight(.bold))
-                .foregroundStyle(.primary)
-                .fixedSize(horizontal: false, vertical: true)
+                    Text(office.name)
+                        .font(.system(.largeTitle, design: .serif).weight(.bold))
+                        .foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
 
-            if !office.bio.isEmpty {
-                Text(office.bio)
-                    .font(.body)
-                    .foregroundStyle(.primary)
-                    .fixedSize(horizontal: false, vertical: true)
+                if !office.bio.isEmpty {
+                    Text(office.bio)
+                        .font(.body)
+                        .foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
+            .padding(.horizontal, 20)
+            .padding(.top, 20)
+            .padding(.bottom, 8)
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 20)
-        .padding(.bottom, 8)
     }
 }
 
@@ -201,10 +206,16 @@ struct LocalOfficeLinktreeSection: View {
     var canEdit: Bool = false
     var title: String = tr("local_office.linktree.title", fallback: "Link utili")
 
+    /// The top-level links, in their order: the ones the section previews
+    /// (the first two). A page that hides the section when it has nothing to
+    /// preview asks here.
+    static func previewLinks(_ rows: [LocalOfficeLinktreeRowModel]) -> [LocalOfficeLinktreeRowModel] {
+        rows.sorted { $0.sortOrder < $1.sortOrder }.filter { $0.parent == "" && $0.kind == "link" }
+    }
+
     var body: some View {
-        let sorted = rows.sorted { $0.sortOrder < $1.sortOrder }
-        let rootLinks = sorted.filter { $0.parent == "" && $0.kind == "link" }
-        let hasSections = sorted.contains { $0.parent == "" && $0.kind == "section" }
+        let rootLinks = Self.previewLinks(rows)
+        let hasSections = rows.contains { $0.parent == "" && $0.kind == "section" }
         let previewLinks = Array(rootLinks.prefix(2))
         let showSeeAll = rootLinks.count > 2 || hasSections
 

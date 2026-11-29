@@ -97,6 +97,12 @@ fun LeaderboardScreen(
     onMemberClick: (String) -> Unit = {},
     /** Opens with the hall of fame already up: for the preview harness. */
     startWithHall: Boolean = false,
+    /**
+     * Only the regions' ranking, with no switch and nothing about the member
+     * (their place, the settings to leave the ranking): the "Gruppo locale"
+     * tab's "Posizione in classifica".
+     */
+    regionsOnly: Boolean = false,
 ) = DarkStage {
     val state = rememberLeaderboard()
     val board = state.board
@@ -104,7 +110,9 @@ fun LeaderboardScreen(
     // The rankings switched on in `configs`; the switch shows only those.
     val featureFlags = remember { koinAccess().featureFlags }
     val flags by featureFlags.flags.collectAsState()
-    val kinds = remember(flags) { featureFlags.enabledLeaderboards() }
+    val kinds = remember(flags, regionsOnly) {
+        featureFlags.enabledLeaderboards().filter { !regionsOnly || it == LeaderboardKind.REGIONS }
+    }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val kind = kinds.getOrNull(tab) ?: kinds.firstOrNull()
     var showInfo by remember { mutableStateOf(false) }

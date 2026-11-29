@@ -4,25 +4,35 @@ import SwiftUI
 /// Root of the "Gruppo locale" tab: the member's local office, built from
 /// the blocks of the office page (`LocalOfficeBlocks.swift`) and of Today
 /// (`TodayBlocks.swift`, `EventRowCard`, `DealCardView`), so it reads like
-/// the rest of the app. For the office's admins, the way into the admin
-/// area. Mirrors Android `LocalGroupScreen`. Lives in the tab's NavigationStack.
+/// the rest of the app. The navigation title is the office on screen. Any
+/// member can look at another office instead (the toolbar menu, or the
+/// empty state's button for one with no office of their own); a notice over
+/// the tab bar says the office is not theirs, with the way back to their own
+/// when they have one. For the office's admins, the way
+/// into the admin area. Mirrors Android `LocalGroupScreen`. Lives in the
+/// tab's NavigationStack.
 struct LocalGroupView: View {
     @State private var store = LocalGroupStore.shared
     @State private var appeared = false
-    /// Board only: the office picker sheet.
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// The office picker sheet, from the menu and the empty states.
     @State private var showsOfficePicker = false
 
     var body: some View {
         content
-            .navigationTitle(tr("local_group.title", fallback: "Gruppo locale"))
+            // The office on screen is the page's subject; "Gruppo locale" (also the
+            // tab's name) only while there is none.
+            .navigationTitle(store.snapshot?.office.name ?? tr("local_group.title", fallback: "Gruppo locale"))
+            .wrappingLargeTitle(store.snapshot?.office.name)
             .cleanNavBar()
             // Only when there is nothing to show: `.task` reruns on every
             // return from a pushed screen. Pull to refresh does the rest.
             .task { if store.needsInitialLoad { await store.refresh() } }
             .localGroupDestinations()
             .toolbar {
-                if store.snapshot?.isBoard == true {
-                    ToolbarItem(placement: .topBarTrailing) { boardMenu }
+                // Not during the very first load: there is no state yet to switch away from.
+                if store.settled {
+                    ToolbarItem(placement: .topBarTrailing) { officeMenu }
                 }
             }
             .sheet(isPresented: $showsOfficePicker) {
@@ -30,18 +40,21 @@ struct LocalGroupView: View {
             }
     }
 
-    /// Board only: look at another office for this session, or at the whole association.
-    private var boardMenu: some View {
+    /// Every member: look at another office, or go back to their own. The
+    /// board also reaches the whole association's figures from here.
+    private var officeMenu: some View {
         Menu {
             Button {
                 showsOfficePicker = true
             } label: {
                 Label(tr("local_group.board.switch", fallback: "Cambia gruppo locale"), systemImage: "building.2")
             }
-            NavigationLink(value: LocalGroupRoute.association) {
-                Label(tr("local_group.board.association", fallback: "Statistiche dell'associazione"), systemImage: "chart.bar.xaxis")
+            if store.snapshot?.isBoard == true {
+                NavigationLink(value: LocalGroupRoute.association) {
+                    Label(tr("local_group.board.association", fallback: "Statistiche dell'associazione"), systemImage: "chart.bar.xaxis")
+                }
             }
-            if store.snapshot?.isOverride == true {
+            if store.snapshot?.isOverride == true && store.hasHomeOffice {
                 Button {
                     Task { await store.selectOffice(nil) }
                 } label: {
@@ -60,48 +73,59 @@ struct LocalGroupView: View {
         if let snapshot = store.snapshot {
             page(snapshot, failed: state is LocalGroupStateFailed)
         } else if state is LocalGroupStateNoRegion {
-            unavailable(tr("local_group.state.no_region", fallback: "Il registro soci non indica la tua regione."),
-                        systemImage: "mappin.slash", retry: false)
+            unavailable(tr("local_group.state.no_region_pick",
+                           fallback: "Il registro soci non indica una regione italiana per te. Puoi comunque scegliere un gruppo locale da consultare."),
+                        systemImage: "mappin.slash", action: .pickOffice)
         } else if state is LocalGroupStateNoOffice {
-            unavailable(tr("local_group.state.no_office", fallback: "Nessun gruppo locale per la tua regione."),
-                        systemImage: "building.2", retry: false)
+            unavailable(tr("local_group.state.no_office_pick",
+                           fallback: "Non c'è un gruppo locale per la tua regione. Puoi comunque sceglierne uno da consultare."),
+                        systemImage: "building.2", action: .pickOffice)
         } else if state is LocalGroupStateFailed {
             unavailable(tr("local_group.state.failed", fallback: "Non siamo riusciti a caricare il gruppo locale."),
-                        systemImage: "wifi.exclamationmark", retry: true)
+                        systemImage: "wifi.exclamationmark", action: .retry)
         } else {
             LoadingDots()
         }
     }
 
-    private func unavailable(_ message: String, systemImage: String, retry: Bool) -> some View {
+    /// What the empty state's button does: reload after a failure, or let a
+    /// member with no office of their own pick one to look at.
+    private enum UnavailableAction {
+        case retry
+        case pickOffice
+    }
+
+    private func unavailable(_ message: String, systemImage: String, action: UnavailableAction) -> some View {
         ContentUnavailableView {
             Label(tr("local_group.title", fallback: "Gruppo locale"), systemImage: systemImage)
         } description: {
             Text(message)
         } actions: {
-            if retry {
+            switch action {
+            case .retry:
                 Button(tr("local_group.retry", fallback: "Riprova")) {
                     Task { await store.refresh() }
                 }
                 .buttonStyle(.bordered)
+            case .pickOffice:
+                Button(tr("local_group.pick_office", fallback: "Scegli un gruppo locale")) {
+                    showsOfficePicker = true
+                }
+                .buttonStyle(.borderedProminent)
             }
         }
     }
 
     // MARK: - The office page
 
-    /// Same composition as `LocalOfficeView.officeContent`: hero, intro, then the sections.
+    /// Same composition as `LocalOfficeView.officeContent`: hero, intro, then
+    /// the sections. The intro keeps only the bio: the title already names the office.
     private func page(_ snapshot: LocalGroupSnapshot, failed: Bool) -> some View {
-        ScrollView {
+        let showsNotice = snapshot.isOverride
+        return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                if snapshot.isOverride {
-                    overrideBanner(snapshot.office)
-                }
                 LocalOfficeHero(office: snapshot.office, inset: true)
-                LocalOfficeIntro(
-                    office: snapshot.office,
-                    kicker: snapshot.office.region.isEmpty ? nil : snapshot.office.region
-                )
+                LocalOfficeIntro(office: snapshot.office, showsHeading: false)
 
                 if failed {
                     block(0) {
@@ -128,7 +152,8 @@ struct LocalGroupView: View {
                     }
                 }
 
-                if !snapshot.links.isEmpty {
+                // Only with a link to preview: a header over an empty block says nothing.
+                if !LocalOfficeLinktreeSection.previewLinks(snapshot.links).isEmpty {
                     block(2) {
                         LocalOfficeLinktreeSection(
                             officeId: snapshot.office.id,
@@ -138,7 +163,9 @@ struct LocalGroupView: View {
                     }
                 }
 
-                block(3) { rankingSection(snapshot.ranking) }
+                if snapshot.ranking != nil || showsRegionMedals(snapshot) {
+                    block(3) { rankingSection(snapshot) }
+                }
 
                 if let stats = snapshot.stats {
                     block(4) { membersSection(stats, officeId: snapshot.office.id) }
@@ -156,31 +183,79 @@ struct LocalGroupView: View {
             }
         }
         .refreshableOnReconnect { await store.refresh() }
+        // An inset, not an overlay: the page scrolls clear of the notice.
+        .safeAreaInset(edge: .bottom) {
+            if showsNotice {
+                otherOfficeNotice(homeRegion: snapshot.homeRegion)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.snappy, value: showsNotice)
         .onAppear {
             withAnimation(.easeOut(duration: 0.35)) { appeared = true }
         }
     }
 
-    /// Board only, while the tab shows another office: which one, and the way back.
-    /// A row of Today's membership card, in its glass card, the hero's width.
-    private func overrideBanner(_ office: LocalOfficeModel) -> some View {
-        HStack(spacing: 0) {
-            TodayMembershipRow(
-                icon: "eye.fill",
-                color: .blue,
-                title: tr("local_group.board.viewing", fallback: "Stai guardando {office}", ["office": office.name]),
-                showsChevron: false
-            )
-            Button(tr("local_group.board.back_short", fallback: "Torna al tuo")) {
-                Task { await store.selectOffice(nil) }
+    /// While the tab shows an office that is not the member's own: a light
+    /// reminder floating over the tab bar, in the mini player's shape (symbol,
+    /// two lines, one trailing control on a glass capsule). A member with an
+    /// office of their own gets the way back to it. A member with none (abroad)
+    /// gets only the statement that they are not part of this group, with no
+    /// control, so a screenshot of the page can't pass them off as one of its
+    /// members. At accessibility sizes the button goes under the text and the
+    /// capsule becomes a rounded card.
+    private func otherOfficeNotice(homeRegion: String) -> some View {
+        let stacked = dynamicTypeSize.isAccessibilitySize
+        let hasHome = !homeRegion.isEmpty
+        let layout = stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
+            HStack(spacing: 12) {
+                Image(systemName: "mappin.and.ellipse")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(hasHome
+                         ? tr("local_group.other.notice", fallback: "Non è il tuo gruppo locale")
+                         : tr("local_group.other.abroad_notice", fallback: "Sei un socio estero"))
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(stacked ? nil : 1)
+                    // The abroad statement wraps rather than lose its meaning to an ellipsis.
+                    Text(hasHome
+                         ? tr("local_group.other.yours", fallback: "Il tuo è {region}", ["region": homeRegion])
+                         : tr("local_group.other.abroad_detail", fallback: "Consulti questo gruppo locale, non ne fai parte"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(stacked ? nil : (hasHome ? 1 : 2))
+                        .truncationMode(.middle)
+                        .fixedSize(horizontal: false, vertical: !hasHome)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .font(.subheadline.weight(.semibold))
-            .fixedSize()
-            .padding(.trailing, 16)
+            .accessibilityElement(children: .combine)
+
+            if hasHome {
+                Button(tr("local_group.board.back_short", fallback: "Torna al tuo")) {
+                    Task { await store.selectOffice(nil) }
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .controlSize(.small)
+                // An explicit tint gives the bezel its tinted fill: the default grey one vanishes on glass.
+                .tint(.accentColor)
+                .fixedSize()
+            }
         }
-        .compatGlass(cornerRadius: 18)
-        .padding(.horizontal, 20)
-        .padding(.top, 8)
+        .padding(.leading, 16)
+        // The button sits closer to the edge, as the player's; text alone keeps the same margin on both sides.
+        .padding(.trailing, hasHome ? 10 : 16)
+        .padding(.vertical, 8)
+        .frame(minHeight: 56)
+        .compatGlass(cornerRadius: stacked ? 24 : 28)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 8)
     }
 
     private func block<Content: View>(_ index: Int, @ViewBuilder content: @escaping () -> Content) -> some View {
@@ -197,10 +272,18 @@ struct LocalGroupView: View {
 
     // MARK: Ranking and medals (rows of Today's membership card)
 
-    private func rankingSection(_ ranking: LeaderboardRegionModel?) -> some View {
+    /// The region medals row: with the feature on and the office's region known.
+    private func showsRegionMedals(_ snapshot: LocalGroupSnapshot) -> Bool {
+        koin.regionMedals.isEnabled && !snapshot.regionKey.isEmpty
+    }
+
+    /// The office's region on the regions' ranking, and its medals: both of
+    /// the office on screen, never the member's own (for a member abroad
+    /// there is none).
+    private func rankingSection(_ snapshot: LocalGroupSnapshot) -> some View {
         section(tr("local_group.section.ranking", fallback: "Classifica e medaglie")) {
             VStack(spacing: 0) {
-                if let ranking {
+                if let ranking = snapshot.ranking {
                     NavigationLink(value: LocalGroupRoute.leaderboard) {
                         TodayMembershipRow(
                             icon: "trophy.fill",
@@ -212,18 +295,21 @@ struct LocalGroupView: View {
                         )
                     }
                     .buttonStyle(.plain)
-
-                    Divider().padding(.leading, 60)
                 }
 
-                NavigationLink(value: LocalGroupRoute.medals) {
-                    TodayMembershipRow(
-                        icon: "medal.fill",
-                        color: .yellow,
-                        title: tr("local_group.medals", fallback: "Medaglie della regione")
-                    )
+                if showsRegionMedals(snapshot) {
+                    if snapshot.ranking != nil {
+                        Divider().padding(.leading, 60)
+                    }
+                    NavigationLink(value: LocalGroupRoute.medals(regionKey: snapshot.regionKey, regionName: snapshot.office.name)) {
+                        TodayMembershipRow(
+                            icon: "medal.fill",
+                            color: .yellow,
+                            title: tr("local_group.medals", fallback: "Medaglie della regione")
+                        )
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
             .compatGlass(cornerRadius: 18)
         }

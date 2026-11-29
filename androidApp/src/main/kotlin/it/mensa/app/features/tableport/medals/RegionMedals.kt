@@ -204,19 +204,25 @@ internal fun rememberRegionMedals(): RegionMedalsUi {
     LaunchedEffect(repository) {
         failed = runCatching { repository.refresh() }.isFailure && state == null
     }
-    val loaded = state
-    return RegionMedalsUi(
-        available = available,
-        loaded = loaded != null,
-        failed = failed,
-        regionName = loaded?.regionName.orEmpty(),
-        season = loaded?.season ?: Season.current(),
-        current = if (loaded == null) emptyList() else loaded.currentSeason.map { it.toMedal(loaded, past = false) },
-        past = if (loaded == null) emptyList() else loaded.pastSeasonList.map { season ->
-            season to loaded.past(season).map { it.toMedal(loaded, past = true) }
-        },
-    )
+    return regionMedalsUi(state, available = available, failed = failed)
 }
+
+/**
+ * [state] (null while nothing is read) as the region page shows it: the
+ * cabinet's "La mia regione" and the page of one region ([RegionMedalsScreen]).
+ */
+@Composable
+internal fun regionMedalsUi(state: RegionMedalsState?, available: Boolean, failed: Boolean): RegionMedalsUi = RegionMedalsUi(
+    available = available,
+    loaded = state != null,
+    failed = failed,
+    regionName = state?.regionName.orEmpty(),
+    season = state?.season ?: Season.current(),
+    current = if (state == null) emptyList() else state.currentSeason.map { it.toMedal(state, past = false) },
+    past = if (state == null) emptyList() else state.pastSeasonList.map { season ->
+        season to state.past(season).map { it.toMedal(state, past = true) }
+    },
+)
 
 @Composable
 private fun RegionMedalStatus.toMedal(state: RegionMedalsState, past: Boolean): Medal {

@@ -3,10 +3,12 @@ package it.mensa.shared.localgroup
 import it.mensa.shared.model.EventExpand
 import it.mensa.shared.model.EventModel
 import it.mensa.shared.model.LocalOfficeAdminModel
+import it.mensa.shared.model.LocalOfficeLinktreeRowModel
 import it.mensa.shared.model.LocalOfficeModel
 import it.mensa.shared.model.LocationModel
 import it.mensa.shared.model.MemberChangeModel
 import kotlinx.datetime.LocalDate
+import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -85,6 +87,100 @@ class LocalGroupTest {
         assertEquals("2026-11-02", MemberChangeModel(day = "2026-11-01 23:00:00.000Z").dayIso)
         assertEquals("2026-11-02", MemberChangeModel(day = "2026-11-02 00:00:00.000Z").dayIso)
         assertEquals("2026-11-0", MemberChangeModel(day = "2026-11-0").dayIso)
+    }
+
+    @Test
+    fun laRegioneDiCasaEQuellaDellaSedeOIlSuoNome() {
+        assertEquals("Lombardia", repo.homeRegionOf(LocalOfficeModel(name = "Mensa Lombardia", region = " Lombardia ")))
+        assertEquals("Mensa Estero", repo.homeRegionOf(LocalOfficeModel(name = "Mensa Estero", region = "  ")))
+        assertEquals("", repo.homeRegionOf(LocalOfficeModel()))
+    }
+
+    @Test
+    fun unaVecchiaFotografiaSiLeggeAncoraSenzaRegioneDiCasa() {
+        val json = Json { ignoreUnknownKeys = true }
+        val raw = json.encodeToString(LocalGroupSnapshot.serializer(), LocalGroupFixtures.snapshot())
+            .replace(",\"homeRegion\":\"Lombardia\"", "")
+        assertFalse(raw.contains("homeRegion"))
+        assertEquals("", json.decodeFromString(LocalGroupSnapshot.serializer(), raw).homeRegion)
+    }
+
+    @Test
+    fun leFixtureDelSocioInItalia() {
+        LocalGroupFixtures.abroad = false
+        val own = LocalGroupFixtures.snapshot()
+        assertFalse(own.isOverride)
+        assertEquals("Lombardia", own.homeRegion)
+        val other = LocalGroupFixtures.snapshot(officeId = "fixture-lazio")
+        assertTrue(other.isOverride)
+        assertEquals("fixture-lazio", other.office.id)
+        assertEquals("Lombardia", other.homeRegion)
+        assertFalse(LocalGroupFixtures.offices().any { it.id == LocalGroupFixtures.OFFICE_ID })
+        val state = LocalGroupFixtures.state()
+        assertTrue(state is LocalGroupState.Ready && !state.snapshot.isOverride)
+    }
+
+    @Test
+    fun leFixtureDelSocioAllEstero() {
+        LocalGroupFixtures.abroad = true
+        try {
+            assertEquals(LocalGroupState.NoRegion, LocalGroupFixtures.state())
+            assertTrue(LocalGroupFixtures.offices().any { it.id == LocalGroupFixtures.OFFICE_ID })
+            assertEquals(4, LocalGroupFixtures.offices().size)
+            listOf(LocalGroupFixtures.OFFICE_ID, "fixture-puglia").forEach { id ->
+                val state = LocalGroupFixtures.state(officeId = id)
+                assertTrue(state is LocalGroupState.Ready, id)
+                assertEquals(id, state.snapshot.office.id)
+                assertTrue(state.snapshot.isOverride, id)
+                assertEquals("", state.snapshot.homeRegion, id)
+                assertFalse(state.snapshot.isAdmin, id)
+            }
+            assertEquals(4, LocalGroupFixtures.allOfficeStats().size)
+        } finally {
+            LocalGroupFixtures.abroad = false
+        }
+    }
+
+    private fun section(id: String, order: Int, active: Boolean = true, parent: String = "") =
+        LocalOfficeLinktreeRowModel(id = id, kind = "section", sortOrder = order, active = active, parent = parent)
+
+    private fun link(id: String, order: Int, parent: String = "", active: Boolean = true, url: String = "https://x/$id") =
+        LocalOfficeLinktreeRowModel(id = id, kind = "link", url = url, sortOrder = order, parent = parent, active = active)
+
+    @Test
+    fun iLinkTuttiDentroLeSezioniSiVedonoComunque() {
+        val rows = listOf(
+            section("social", 2), section("contatti", 1),
+            link("ig", 2, "social"), link("fb", 1, "social"),
+            link("mail", 1, "contatti"),
+        )
+        val out = repo.activeLinks(rows)
+        assertEquals(listOf("mail", "fb", "ig"), out.map { it.id })
+        assertTrue(out.all { it.parent == "" && it.kind != "section" })
+    }
+
+    @Test
+    fun iLinkDellaRadiceEDelleSezioniSiAlternanoNellOrdine() {
+        val rows = listOf(
+            link("sito", 3), section("social", 2), link("mail", 1),
+            link("fb", 1, "social"), link("vuoto", 2, "social", url = " "), link("ig", 3, "social"),
+            section("sub", 4, parent = "social"), link("tg", 1, "sub"),
+            link("spento", 0, active = false),
+        )
+        assertEquals(listOf("mail", "fb", "ig", "tg", "sito"), repo.activeLinks(rows).map { it.id })
+    }
+
+    @Test
+    fun unaSezioneSpentaNascondeISuoiLinkGliOrfaniVannoInFondo() {
+        val rows = listOf(
+            section("vecchia", 1, active = false), link("a", 1, "vecchia"),
+            link("orfano2", 2, "sparita"), link("orfano1", 1, "sparita"),
+            link("root", 5),
+        )
+        val out = repo.activeLinks(rows)
+        assertEquals(listOf("root", "orfano1", "orfano2"), out.map { it.id })
+        assertTrue(out.all { it.parent == "" })
+        assertTrue(repo.activeLinks(emptyList()).isEmpty())
     }
 
     @Test

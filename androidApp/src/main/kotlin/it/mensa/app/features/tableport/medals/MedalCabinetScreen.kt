@@ -108,15 +108,14 @@ import kotlin.math.sin
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun MedalCabinetScreen(onNavigateBack: () -> Unit, initialRegion: Boolean = false) = DarkStage {
+fun MedalCabinetScreen(onNavigateBack: () -> Unit) = DarkStage {
     val state = rememberMedals()
     val medals = state.medals
     val history = rememberMedalHistory()
     val seasonLabel = Season.label(state.season)
     val region = rememberRegionMedals()
     // "Le mie" / "La mia regione": the switch exists only with the flag on and the region known.
-    // initialRegion: aperto dal gruppo locale ("Medaglie della regione").
-    var page by rememberSaveable { mutableStateOf(if (initialRegion) CabinetPage.Region else CabinetPage.Mine) }
+    var page by rememberSaveable { mutableStateOf(CabinetPage.Mine) }
     val onRegion = region.available && page == CabinetPage.Region
     var showInfo by remember { mutableStateOf(false) }
     // Seasons unfolded under "Annate", on each of the two pages (they may share a season).
@@ -126,7 +125,6 @@ fun MedalCabinetScreen(onNavigateBack: () -> Unit, initialRegion: Boolean = fals
     // The top bar's filter, as on the other lists: by metal earned, or the
     // ones still to earn. The summary keeps counting them all.
     var filter by remember { mutableStateOf(MedalFilter.All) }
-    var showFilterMenu by remember { mutableStateOf(false) }
     val shown = remember(medals, filter) { medals.filter(filter::matches) }
     val regionShown = remember(region.current, filter) { region.current.filter(filter::matches) }
     val switch: (@Composable () -> Unit)? = if (region.available) {
@@ -151,30 +149,7 @@ fun MedalCabinetScreen(onNavigateBack: () -> Unit, initialRegion: Boolean = fals
                             Icon(Icons.Outlined.Info, contentDescription = tr("leaderboard.how_it_works", "Come funziona"))
                         }
                     }
-                    Box {
-                        IconButton(onClick = { showFilterMenu = true }) {
-                            Icon(
-                                Icons.Outlined.FilterList,
-                                contentDescription = tr("medals.filter.label", "Filtra per metallo"),
-                                tint = if (filter != MedalFilter.All) MaterialTheme.colorScheme.primary else LocalContentColor.current,
-                            )
-                        }
-                        DropdownMenu(expanded = showFilterMenu, onDismissRequest = { showFilterMenu = false }) {
-                            MedalFilter.entries.forEach { option ->
-                                DropdownMenuItem(
-                                    text = { Text(option.label) },
-                                    onClick = {
-                                        filter = option
-                                        showFilterMenu = false
-                                    },
-                                    leadingIcon = option.tier?.let { tier -> ({ MedalArtwork(tier = tier, icon = Icons.Filled.Star, size = 18.dp) }) },
-                                    trailingIcon = if (filter == option) ({
-                                        Icon(Icons.Outlined.FilterList, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    }) else null,
-                                )
-                            }
-                        }
-                    }
+                    MedalFilterButton(filter = filter, onChange = { filter = it })
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.Transparent,
@@ -314,6 +289,36 @@ private fun LazyGridScope.pastSeasonsSection(
     }
 }
 
+/** The top bar's filter: a button and the menu of [MedalFilter]s, [filter] checked. */
+@Composable
+internal fun MedalFilterButton(filter: MedalFilter, onChange: (MedalFilter) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(
+                Icons.Outlined.FilterList,
+                contentDescription = tr("medals.filter.label", "Filtra per metallo"),
+                tint = if (filter != MedalFilter.All) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+            )
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            MedalFilter.entries.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option.label) },
+                    onClick = {
+                        onChange(option)
+                        open = false
+                    },
+                    leadingIcon = option.tier?.let { tier -> ({ MedalArtwork(tier = tier, icon = Icons.Filled.Star, size = 18.dp) }) },
+                    trailingIcon = if (filter == option) ({
+                        Icon(Icons.Outlined.FilterList, contentDescription = null, modifier = Modifier.size(16.dp))
+                    }) else null,
+                )
+            }
+        }
+    }
+}
+
 /** The line shown when the filter lets no medal through. */
 @Composable
 private fun FilterEmpty() {
@@ -328,11 +333,12 @@ private fun FilterEmpty() {
 /**
  * The region's page: the ring of this season's medals, the rules, the ten
  * medals in their cases, then the earlier seasons folded under their headers.
- * The filter in the top bar applies to every season. Mirrors iOS
+ * The filter in the top bar applies to every season. The cabinet's "La mia
+ * regione" and [RegionMedalsScreen] both draw it. Mirrors iOS
  * `MedalCabinetView.regionPage`.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-private fun LazyGridScope.regionPage(
+internal fun LazyGridScope.regionPage(
     region: RegionMedalsUi,
     filter: MedalFilter,
     shown: List<Medal>,
@@ -410,7 +416,7 @@ private fun LazyGridScope.regionPage(
 }
 
 /** What the cabinet's filter can show: everything, one metal (earned), or the ones still to earn. */
-private enum class MedalFilter(val tier: MedalTier?) {
+internal enum class MedalFilter(val tier: MedalTier?) {
     All(null), Bronze(MedalTier.Bronze), Silver(MedalTier.Silver), Gold(MedalTier.Gold), Platinum(MedalTier.Platinum), Locked(null);
 
     val label: String
@@ -503,7 +509,7 @@ private fun Summary(
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun MedalShowcase(medal: Medal, past: List<PastResult>, onDismiss: () -> Unit) {
+internal fun MedalShowcase(medal: Medal, past: List<PastResult>, onDismiss: () -> Unit) {
     val angle = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val metal = medal.tier.metal

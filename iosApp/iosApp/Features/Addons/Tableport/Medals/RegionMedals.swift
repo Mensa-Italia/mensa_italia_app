@@ -160,47 +160,20 @@ struct RegionPastSeason: Identifiable {
     var earnedCount: Int { medals.filter(\.isEarned).count }
 }
 
-/// The member's region medals, read once and shared by the cabinet's two
-/// pages. Follows the shared repository, which keeps them per user and does
-/// nothing while the `region_medals_enabled` flag is off.
-@MainActor
-@Observable
-final class RegionMedalStore {
-    static let shared = RegionMedalStore()
-
-    /// The flag is on and the member's region is known: the cabinet's switch exists.
-    private(set) var available = false
-    /// Read at least once (or from the saved copy).
-    private(set) var loaded = false
-    /// Set when the last read failed and nothing was read before.
-    private(set) var failed = false
-    private(set) var regionName = ""
-    private(set) var season = 0
+/// A region's medals as the pages draw them: this season's and the earlier
+/// ones, from the shared `RegionMedalsState`. The member's own region in the
+/// cabinet (`RegionMedalStore`), any region in `RegionMedalsView`.
+struct RegionMedalsContent {
+    let regionName: String
+    let season: Int
     /// This season's medals, best first.
-    private(set) var current: [Medal] = []
+    let current: [Medal]
     /// Earlier seasons, latest first, each in the kinds' order.
-    private(set) var past: [RegionPastSeason] = []
-    private var subscriptions: [Closeable] = []
+    let past: [RegionPastSeason]
 
     var earnedCount: Int { current.filter(\.isEarned).count }
 
-    private init() {
-        subscriptions = [
-            subscribeFlow(koin.regionMedals.observeAvailable() as Kotlinx_coroutines_coreFlow) { [weak self] (value: KotlinBoolean) in
-                Task { @MainActor [weak self] in self?.available = value.boolValue }
-            },
-            subscribeOptionalFlow(koin.regionMedals.observe() as Kotlinx_coroutines_coreFlow) { [weak self] (state: RegionMedalsState?) in
-                Task { @MainActor [weak self] in self?.apply(state) }
-            },
-        ]
-    }
-
-    private func apply(_ state: RegionMedalsState?) {
-        guard let state else {
-            loaded = false
-            return
-        }
-        loaded = true
+    init(_ state: RegionMedalsState) {
         regionName = state.regionName
         season = Int(state.season)
         current = state.currentSeason.map { Medal($0, state: state, past: false) }
@@ -211,13 +184,41 @@ final class RegionMedalStore {
             )
         }
     }
+}
+
+/// The member's region medals, read once and shared by the cabinet's two
+/// pages. Follows the shared repository, which keeps them per user and does
+/// nothing while the `region_medals_enabled` flag is off.
+@MainActor
+@Observable
+final class RegionMedalStore {
+    static let shared = RegionMedalStore()
+
+    /// The flag is on and the member's region is known: the cabinet's switch exists.
+    private(set) var available = false
+    /// Set when the last read failed and nothing was read before.
+    private(set) var failed = false
+    /// The medals, once read at least once (or from the saved copy).
+    private(set) var content: RegionMedalsContent?
+    private var subscriptions: [Closeable] = []
+
+    private init() {
+        subscriptions = [
+            subscribeFlow(koin.regionMedals.observeAvailable() as Kotlinx_coroutines_coreFlow) { [weak self] (value: KotlinBoolean) in
+                Task { @MainActor [weak self] in self?.available = value.boolValue }
+            },
+            subscribeOptionalFlow(koin.regionMedals.observe() as Kotlinx_coroutines_coreFlow) { [weak self] (state: RegionMedalsState?) in
+                Task { @MainActor [weak self] in self?.content = state.map(RegionMedalsContent.init) }
+            },
+        ]
+    }
 
     func refresh() async {
         do {
             try await koin.regionMedals.refresh()
             failed = false
         } catch {
-            failed = !loaded
+            failed = content == nil
         }
     }
 }

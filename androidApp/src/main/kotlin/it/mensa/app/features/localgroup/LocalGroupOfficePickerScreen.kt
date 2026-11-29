@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.RadioButton
@@ -21,9 +21,10 @@ import it.mensa.app.support.tr
 import it.mensa.app.ui.components.MensaScaffold
 
 /**
- * "Gruppi locali", for the board: the office the tab shows, for this session
- * only. The member's own office first, then every other office by name; picking
- * one switches the tab and goes back to it ([onPicked]).
+ * "Gruppi locali", for every member: the office the tab shows, kept across
+ * launches. The member's own office first, when they have one
+ * ([LocalGroupViewModel.hasOwnOffice]), then every other office by name;
+ * picking one switches the tab and goes back to it ([onPicked]).
  */
 @Composable
 fun LocalGroupOfficePickerScreen(
@@ -33,6 +34,7 @@ fun LocalGroupOfficePickerScreen(
 ) {
     val offices by viewModel.offices.collectAsStateWithLifecycle()
     val selected by viewModel.selectedOffice.collectAsStateWithLifecycle()
+    val hasOwnOffice by viewModel.hasOwnOffice.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { viewModel.loadOffices() }
     val pick: (String?) -> Unit = { id ->
         if (id != selected) viewModel.selectOffice(id)
@@ -53,16 +55,18 @@ fun LocalGroupOfficePickerScreen(
                 modifier = Modifier.fillMaxSize().padding(padding),
                 contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp),
             ) {
-                item(key = "mine") {
-                    OfficeChoiceRow(
-                        title = tr("local_group.board.mine", "Il mio gruppo locale"),
-                        supporting = null,
-                        selected = selected == null,
-                        onClick = { pick(null) },
-                    )
+                if (hasOwnOffice) {
+                    item(key = "mine") {
+                        OfficeChoiceRow(
+                            title = tr("local_group.board.mine", "Il mio gruppo locale"),
+                            supporting = null,
+                            selected = selected == null,
+                            onClick = { pick(null) },
+                        )
+                    }
                 }
-                items(current.value, key = { it.id }) { office ->
-                    RowDivider()
+                itemsIndexed(current.value, key = { _, office -> office.id }) { index, office ->
+                    if (hasOwnOffice || index > 0) RowDivider()
                     OfficeChoiceRow(
                         title = office.name,
                         supporting = office.region.takeIf { it.isNotBlank() },

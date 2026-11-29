@@ -72,8 +72,18 @@ class LocalGroupViewModel(
     private val _events = MutableStateFlow<Loadable<List<EventModel>>>(Loadable.Loading)
     val events: StateFlow<Loadable<List<EventModel>>> = _events.asStateFlow()
 
-    /** The office the tab shows instead of the member's own (board only), null for the own one. */
+    /** The office the tab shows instead of the member's own (any member can choose one), null for the own one. */
     val selectedOffice: StateFlow<String?> = repository.observeSelectedOffice()
+
+    /**
+     * Whether the member has a local office of their own, so the picker offers
+     * "Il mio gruppo locale": false in [LocalGroupState.NoRegion] /
+     * [LocalGroupState.NoOffice] and on another office's snapshot with no
+     * [LocalGroupSnapshot.homeRegion] (a member registered abroad).
+     */
+    val hasOwnOffice: StateFlow<Boolean> = repository.observe()
+        .map(::hasOwnOfficeIn)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, hasOwnOfficeIn(repository.observe().value))
 
     private val _offices = MutableStateFlow<Loadable<List<LocalOfficeModel>>>(Loadable.Loading)
     val offices: StateFlow<Loadable<List<LocalOfficeModel>>> = _offices.asStateFlow()
@@ -131,7 +141,8 @@ class LocalGroupViewModel(
     fun loadAllOfficeStats() = load(_officeStats) { repository.loadAllOfficeStats() }
 
     /**
-     * Shows [officeId] in the tab (null: the member's own office). The page
+     * Shows [officeId] in the tab (null: the member's own office, or for a
+     * member with none the "no office" state again). The page
      * that asks pops right after, which clears this ViewModel: the switch and
      * its refresh run to the end anyway, their result is the tab's state.
      */
@@ -182,6 +193,17 @@ class LocalGroupViewModel(
             is LocalGroupState.Ready -> state.snapshot
             is LocalGroupState.Failed -> state.cached
             else -> null
+        }
+
+        /**
+         * [hasOwnOffice] for [state]. With nothing to tell (not read yet, or
+         * failed with no snapshot) it says yes: a member who has an office must
+         * not lose the way back to it, and for one who has none the row only
+         * leads back to the "no office" message.
+         */
+        fun hasOwnOfficeIn(state: LocalGroupState): Boolean = when (state) {
+            LocalGroupState.NoRegion, LocalGroupState.NoOffice -> false
+            else -> snapshotOf(state)?.let { !it.isOverride || it.homeRegion.isNotEmpty() } ?: true
         }
     }
 }

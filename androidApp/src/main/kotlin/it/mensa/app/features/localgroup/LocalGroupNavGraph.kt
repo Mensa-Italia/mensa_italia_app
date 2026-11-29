@@ -23,7 +23,7 @@ object LocalGroupRoutes {
     const val MEMBERS = "local_group/admin/members"
     const val STATS = "local_group/admin/stats"
     const val EVENTS = "local_group/admin/events"
-    /** Board only: the picker of the office the tab shows. */
+    /** Any member: the picker of the office the tab shows. */
     const val OFFICES = "local_group/offices"
     /** Board only: the association's figures and every office's. */
     const val ASSOCIATION = "local_group/association"
@@ -31,8 +31,8 @@ object LocalGroupRoutes {
 
 /**
  * The pages of the "Gruppo locale" tab: the week's new members, open to
- * everyone, the admin area ("Area segreteria" and its three pages) and the
- * board's office picker and association page. The tab root ([LocalGroupRoutes.ROOT]) is a tab destination of the
+ * everyone, the admin area ("Area segreteria" and its three pages), the office
+ * picker (any member) and the board's association page. The tab root ([LocalGroupRoutes.ROOT]) is a tab destination of the
  * shell, so it is not registered here: two destinations with the same route
  * in one NavHost would replace each other.
  */

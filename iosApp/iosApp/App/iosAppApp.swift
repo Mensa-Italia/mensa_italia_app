@@ -48,6 +48,8 @@ struct MensaApp: App {
             ProcessInfo.processInfo.environment["MENSA_LOCAL_GROUP_FIXTURE"] == "1"
         LocalGroupFixtures.shared.admin =
             ProcessInfo.processInfo.environment["MENSA_LOCAL_GROUP_ADMIN"] == "1"
+        LocalGroupFixtures.shared.abroad =
+            ProcessInfo.processInfo.environment["MENSA_LOCAL_GROUP_ABROAD"] == "1"
         if let place = ProcessInfo.processInfo.environment["MENSA_LEADERBOARD_ME"].flatMap(Int32.init) {
             LeaderboardFixtures.shared.mePlace = place
         }
@@ -170,7 +172,7 @@ struct DebugLaunchSelector: View {
                     case "leaderboard_preview_card": DebugLeaderboardCardPreview()
                     case "changelog_preview": ChangelogSheet(items: koin.changelog.items) {}
                     case "birthday_preview": DebugBirthdayGreetingPreview()
-                    case "local_group_preview": LocalGroupView()
+                    case "local_group_preview": LocalGroupView().debugLocalGroupOffice()
                     case "local_group_admin_preview": DebugLocalGroupSnapshot { LocalGroupAdminView(snapshot: $0) }.localGroupDestinations()
                     case "local_group_members_preview": DebugLocalGroupSnapshot { LocalGroupMembersView(snapshot: $0) }.localGroupDestinations()
                     case "local_group_stats_preview": DebugLocalGroupSnapshot { LocalGroupStatsView(snapshot: $0) }.localGroupDestinations()
@@ -192,7 +194,7 @@ struct DebugLaunchSelector: View {
                 }
             }
         } else {
-            RootView()
+            RootView().debugLocalGroupOffice()
         }
     }
 }
@@ -203,11 +205,27 @@ private struct DebugLocalGroupOfficesPreview: View {
     @State private var presented = false
     var body: some View {
         LocalGroupView()
+            .debugLocalGroupOffice()
             .sheet(isPresented: $presented) { LocalGroupOfficePickerView() }
             .task {
                 try? await Task.sleep(nanoseconds: 300_000_000)
                 presented = true
             }
+    }
+}
+
+private extension View {
+    /// With the fixtures on, `MENSA_LOCAL_GROUP_OFFICE=<id>` (e.g. `fixture-piemonte`,
+    /// or `fixture-lombardia` with `MENSA_LOCAL_GROUP_ABROAD=1`) opens the tab on
+    /// that office, as a pick in the picker would: the "other office" notice
+    /// without a tap. Also in the whole app (`--preview-authed --initial-tab
+    /// local_group`), where the notice sits over the real tab bar.
+    func debugLocalGroupOffice() -> some View {
+        task {
+            guard LocalGroupFixtures.shared.enabled,
+                  let id = ProcessInfo.processInfo.environment["MENSA_LOCAL_GROUP_OFFICE"] else { return }
+            await LocalGroupStore.shared.selectOffice(id)
+        }
     }
 }
 
