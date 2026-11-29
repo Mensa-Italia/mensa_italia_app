@@ -15,3 +15,5 @@ Su iPhone, se l'accesso non riesce, la schermata dice perché: password sbagliat
 Quando il server non risponde come deve, l'app lo dice invece di mostrare schermate vuote, e se la sessione scade rientra da sola con la password salvata.
 
 Il tasto "Modifica" di un evento compare solo a chi può davvero modificarlo: chi l'ha creato e i referenti del gruppo locale.
+
+Nel gruppo locale ogni socio può consultare anche gli altri gruppi dal menu in alto, e chi è iscritto all'estero può sceglierne uno. Classifica e medaglie si aprono su quelle del gruppo che stai guardando, e i contatti del gruppo compaiono sempre.
