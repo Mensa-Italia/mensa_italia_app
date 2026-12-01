@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import it.mensa.app.support.koinAccess
 import it.mensa.app.support.AppFormat
+import it.mensa.shared.geo.ItalianRegions
 import it.mensa.shared.model.RegSociModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -64,8 +65,10 @@ class MemberDetailViewModel(private val memberId: String) : ViewModel() {
                     is JsonPrimitive -> value.content
                     else -> value.toString().trim('"')
                 }
+                // Le chiavi della scheda Area32 finiscono con i due punti
+                // ("Città:"): come su iOS, l'etichetta non li mostra.
                 if (s.isEmpty() || s == "null") null
-                else key to s
+                else key.trim().removeSuffix(":").trimEnd() to s
             }
             .sortedBy { it.first.lowercase() }
     }
@@ -74,12 +77,28 @@ class MemberDetailViewModel(private val memberId: String) : ViewModel() {
         val rows = mutableListOf<Pair<String, String>>()
         if (member.name.isNotEmpty()) rows.add("Nome" to member.name.split(" ").joinToString(" ") { w -> w.lowercase().replaceFirstChar { it.uppercaseChar() } })
         if (member.city.isNotEmpty()) rows.add("Città" to member.city.lowercase().replaceFirstChar { it.uppercaseChar() })
-        if (member.state.isNotEmpty()) rows.add("Regione" to member.state.lowercase().replaceFirstChar { it.uppercaseChar() })
+        // `state` e' la provincia ("Padova"); la regione e' `area`, che il
+        // server calcola dalla provincia ed e' la stessa del filtro della
+        // ricerca. Il NaN di chi risiede all'estero non e' una regione: niente riga.
+        ItalianRegions.canonical(member.area)?.let { rows.add("Regione" to it) }
         member.birthdate?.let { bd ->
             rows.add("Data di nascita" to formatInstant(bd.toEpochMilliseconds()))
         }
-        rows.addAll(extractFullData(member).filter { (k, _) -> isProfileKey(k) })
+        rows.addAll(
+            extractFullData(member).filter { (k, v) -> isProfileKey(k) && !repeatsCity(k, v, member.city) }
+        )
         return rows
+    }
+
+    /**
+     * La scheda Area32 ha anche "Città", quasi sempre uguale alla città del
+     * registro gia' mostrata sopra (solo in maiuscolo): in quel caso la riga
+     * compare una volta sola. Se le due citta' sono diverse restano entrambe.
+     */
+    private fun repeatsCity(key: String, value: String, city: String): Boolean {
+        val k = key.lowercase()
+        if (k != "città" && k != "citta") return false
+        return city.isNotBlank() && value.trim().equals(city.trim(), ignoreCase = true)
     }
 
     fun mensaRows(member: RegSociModel): List<Pair<String, String>> {

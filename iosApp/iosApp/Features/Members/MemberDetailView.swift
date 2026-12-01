@@ -210,17 +210,31 @@ struct MemberDetailView: View {
         if !m.city.isEmpty {
             rows.append((tr("members.field.city", fallback: "Città"), m.city.capitalized))
         }
-        if !m.state.isEmpty {
-            rows.append((tr("members.field.state", fallback: "Regione"), m.state.capitalized))
+        // `state` e' la provincia ("Padova"); la regione e' `area`, che il
+        // server calcola dalla provincia ed e' la stessa del filtro della
+        // ricerca. Il NaN di chi risiede all'estero non e' una regione: niente
+        // riga. La chiave di traduzione resta `members.field.state` ("Regione").
+        if let region = Shared.ItalianRegions.shared.canonical(raw: m.area) {
+            rows.append((tr("members.field.state", fallback: "Regione"), region))
         }
         if let bd = m.birthdate {
             rows.append((tr("members.field.birthdate", fallback: "Data di nascita"), birthdateText(bd)))
         }
         // Walk fullData for any non-contact / non-sig info.
-        for (k, v) in extractFullData(m) where isProfileKey(k) {
+        for (k, v) in extractFullData(m) where isProfileKey(k) && !repeatsCity(k, v, m.city) {
             rows.append((cleanLabel(k), v))
         }
         return rows
+    }
+
+    /// La scheda Area32 ha anche "Città:", quasi sempre uguale alla città del
+    /// registro già mostrata sopra (solo in maiuscolo): in quel caso la riga
+    /// compare una volta sola. Se le due città sono diverse restano entrambe.
+    private func repeatsCity(_ k: String, _ v: String, _ city: String) -> Bool {
+        let key = cleanLabel(k).trimmingCharacters(in: .whitespaces).lowercased()
+        guard key == "città" || key == "citta" else { return false }
+        let c = city.trimmingCharacters(in: .whitespaces)
+        return !c.isEmpty && v.trimmingCharacters(in: .whitespaces).caseInsensitiveCompare(c) == .orderedSame
     }
 
     private func mensaRows(_ m: RegSociModel) -> [(String, String)] {
