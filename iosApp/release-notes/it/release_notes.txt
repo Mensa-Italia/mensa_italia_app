@@ -19,3 +19,5 @@ Il tasto "Modifica" di un evento compare solo a chi può davvero modificarlo: ch
 Nel gruppo locale ogni socio può consultare anche gli altri gruppi dal menu in alto, e chi è iscritto all'estero può sceglierne uno. Classifica e medaglie si aprono su quelle del gruppo che stai guardando, e i contatti del gruppo compaiono sempre.
 
 Nelle convenzioni le date di validità si possono di nuovo scegliere e correggere.
+
+Nella scheda di un socio la regione è quella giusta e non più la provincia, e la città compare una volta sola.
