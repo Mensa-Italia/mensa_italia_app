@@ -69,6 +69,7 @@ struct ChangelogSheet: View {
         case "trophy": return ("trophy.fill", .yellow)
         case "shield": return ("hand.raised.fill", .indigo)
         case "fixes": return ("wrench.and.screwdriver.fill", .gray)
+        case "documents": return ("doc.text.magnifyingglass", .blue)
         default: return ("sparkles", AppTheme.Colors.mensaBlue)
         }
     }

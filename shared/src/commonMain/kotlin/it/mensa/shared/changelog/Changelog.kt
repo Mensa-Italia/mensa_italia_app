@@ -58,52 +58,24 @@ class Changelog internal constructor(
 
     companion object {
         /** Cambialo, con [ITEMS], per far ricomparire il changelog in un rilascio. */
-        const val ID = "2026-11-gruppo-locale"
+        const val ID = "2026-12-documenti"
 
         private const val KEY_SEEN = "changelog.seen"
 
         private val ITEMS = listOf(
             ChangelogItem(
-                icon = "trophy",
-                titleKey = "changelog.2026_11.local_group.title",
-                titleFallback = "Il tuo gruppo locale",
-                bodyKey = "changelog.2026_11.local_group.body",
-                bodyFallback = "Nella nuova scheda Gruppo locale trovi la sede della tua regione: segretario e co-segretari con i contatti, la posizione in classifica, le medaglie, il prossimo evento e le convenzioni attive. Chi la gestisce ha anche un'area riservata con i soci nuovi, le statistiche e l'esportazione in Excel.",
+                icon = "documents",
+                titleKey = "changelog.2026_12.documents.title",
+                titleFallback = "Documenti: si apre tutto",
+                bodyKey = "changelog.2026_12.documents.body",
+                bodyFallback = "Nell'Area documenti ora si aprono anche archivi ZIP e RAR, con il documento principale già in vista e tutti gli altri file da esplorare. E ancora Word, Excel, PowerPoint, email con i loro allegati, immagini con lo zoom libero e testi. Puoi cercare dentro i PDF e i documenti, e condividere qualsiasi file per aprirlo su un altro dispositivo.",
             ),
             ChangelogItem(
-                icon = "trophy",
-                titleKey = "changelog.2026_11.season.title",
-                titleFallback = "Si gioca a stagioni",
-                bodyKey = "changelog.2026_11.season.body",
-                bodyFallback = "Classifica e medaglie ripartono ogni 1° ottobre e si chiudono il 30 settembre: chi arriva adesso parte alla pari. Le stagioni chiuse restano nell'albo d'oro e nelle annate del medagliere.",
-            ),
-            ChangelogItem(
-                icon = "medal",
-                titleKey = "changelog.2026_11.season_medals.title",
-                titleFallback = "Medaglie: di stagione e per sempre",
-                bodyKey = "changelog.2026_11.season_medals.body",
-                bodyFallback = "Le medaglie sui timbri, i viaggi e le occasioni si vincono ogni stagione, con soglie nuove alla portata di una stagione; quelle su tessera, app e calendario restano per sempre. Quelle già vinte le ritrovi nell'annata 2025/26.",
-            ),
-            ChangelogItem(
-                icon = "medal",
-                titleKey = "changelog.2026_11.medals.title",
-                titleFallback = "Medagliere più chiaro",
-                bodyKey = "changelog.2026_11.medals.body",
-                bodyFallback = "Filtra le medaglie per metallo e, in ogni medaglia sui timbri, leggi quali timbri contano e perché.",
-            ),
-            ChangelogItem(
-                icon = "medal",
-                titleKey = "changelog.2026_11.region_medals.title",
-                titleFallback = "Le medaglie della tua regione",
-                bodyKey = "changelog.2026_11.region_medals.body",
-                bodyFallback = "Nel medagliere, accanto alle tue, le medaglie che la tua regione conquista tutta insieme: dieci traguardi a stagione, tre metalli, e il segno di chi c'era quando sono arrivate.",
-            ),
-            ChangelogItem(
-                icon = "shield",
-                titleKey = "changelog.2026_11.privacy.title",
-                titleFallback = "Se preferisci non esserci",
-                bodyKey = "changelog.2026_11.privacy.body",
-                bodyFallback = "Dalle impostazioni della classifica puoi uscirne quando vuoi: la tua riga sparisce per tutti, i tuoi timbri restano.",
+                icon = "fixes",
+                titleKey = "changelog.2026_12.fixes.title",
+                titleFallback = "Bug minori risolti",
+                bodyKey = "changelog.2026_12.fixes.body",
+                bodyFallback = "Piccole correzioni qua e là per un'app più stabile.",
             ),
         )
     }

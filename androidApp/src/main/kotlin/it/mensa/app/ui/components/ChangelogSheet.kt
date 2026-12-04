@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.MilitaryTech
@@ -227,5 +228,6 @@ private fun iconFor(name: String): Pair<ImageVector, Color> = when (name) {
     "trophy" -> Icons.Filled.EmojiEvents to Color(0xFFFFCC00)
     "shield" -> Icons.Filled.Shield to Color(0xFF5856D6)
     "fixes" -> Icons.Filled.Build to Color(0xFF8E8E93)
+    "documents" -> Icons.Filled.Description to Color(0xFF007AFF)
     else -> Icons.Filled.AutoAwesome to Color(0xFF184295)
 }
