@@ -56,7 +56,9 @@ struct QuidPDFViewer: View {
 
 // MARK: - UIViewControllerRepresentable wrapper
 
-private struct QLPreview: UIViewControllerRepresentable {
+/// L'anteprima di sistema di un file su disco. La usa anche il visore dei
+/// documenti per i formati che non sono PDF (Word, Excel, immagini, testo…).
+struct QLPreview: UIViewControllerRepresentable {
     let file: URL
 
     func makeUIViewController(context: Context) -> QLPreviewController {

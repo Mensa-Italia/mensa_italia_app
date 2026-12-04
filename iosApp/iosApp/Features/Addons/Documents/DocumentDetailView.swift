@@ -31,7 +31,7 @@ struct DocumentDetailView: View {
     var body: some View {
         Group {
             if let url = pdfURL {
-                PDFViewerView(url: url)
+                DocumentFileView(url: url)
             } else if vm.loading {
                 LoadingDots()
             } else {

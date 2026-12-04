@@ -28,6 +28,34 @@ kotlin {
         }
     }
 
+    // RAR: libarchive ridotta (shared/src/nativeInterop/libarchive), compilata
+    // con il clang di Xcode per ogni target iOS e portata in Kotlin da cinterop.
+    // La libreria statica finisce dentro Shared.framework. watchOS non la ha.
+    val mensaArchiveSources = project.file("src/nativeInterop/libarchive")
+    listOf(
+        Triple(iosArm64(), "iphoneos", "arm64-apple-ios17.0"),
+        Triple(iosSimulatorArm64(), "iphonesimulator", "arm64-apple-ios17.0-simulator"),
+        Triple(iosX64(), "iphonesimulator", "x86_64-apple-ios17.0-simulator"),
+    ).forEach { (target, sdk, triple) ->
+        val outDir = layout.buildDirectory.dir("mensaarchive/${target.name}")
+        val build = tasks.register<Exec>("buildMensaArchive${target.name.replaceFirstChar { it.uppercase() }}") {
+            inputs.dir(mensaArchiveSources)
+            outputs.file(outDir.map { it.file("libmensaarchive.a") })
+            commandLine(
+                mensaArchiveSources.resolve("build-apple.sh").absolutePath,
+                sdk,
+                triple,
+                outDir.get().asFile.absolutePath,
+            )
+        }
+        target.compilations.getByName("main").cinterops.create("mensaarchive") {
+            definitionFile.set(project.file("src/nativeInterop/cinterop/mensaarchive.def"))
+            includeDirs(mensaArchiveSources)
+            extraOpts("-libraryPath", outDir.get().asFile.absolutePath)
+            tasks.named(interopProcessingTaskName).configure { dependsOn(build) }
+        }
+    }
+
     sourceSets {
         commonMain.dependencies {
             implementation(libs.ktor.client.core)
@@ -83,8 +111,16 @@ kotlin {
 android {
     namespace = "it.mensa.shared"
     compileSdk = 36
+    // libarchive per i RAR, con il ponte JNI: vedi src/androidMain/cpp.
+    ndkVersion = "26.3.11579264"
     defaultConfig {
         minSdk = 24
+    }
+    externalNativeBuild {
+        cmake {
+            path = file("src/androidMain/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

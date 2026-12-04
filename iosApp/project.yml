@@ -98,7 +98,7 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         FRAMEWORK_SEARCH_PATHS: $(SRCROOT)/../shared/build/XCFrameworks/debug
         LD_RUNPATH_SEARCH_PATHS: $(inherited) @executable_path/Frameworks
-        OTHER_LDFLAGS: -framework Shared -lsqlite3 -lc++
+        OTHER_LDFLAGS: -framework Shared -lsqlite3 -lz -lc++
     preBuildScripts:
       - script: |
           set -eu

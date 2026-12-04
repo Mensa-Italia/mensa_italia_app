@@ -1,0 +1,7 @@
+# libarchive ridotta ai RAR, dietro mensa_archive.h. La libreria statica la
+# compila il task Gradle buildMensaArchive<Target> (vedi shared/build.gradle.kts)
+# e finisce dentro Shared.framework.
+headers = mensa_archive.h
+package = it.mensa.shared.archive.cinterop
+staticLibraries = libmensaarchive.a
+linkerOpts = -lz

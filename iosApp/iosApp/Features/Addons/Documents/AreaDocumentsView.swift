@@ -129,7 +129,7 @@ struct AreaDocumentsView: View {
     private func documentDestination(for d: DocumentModel) -> some View {
         if !d.file.isEmpty,
            let url = Files.url(collection: "documents", recordId: d.id, filename: d.file) {
-            PDFViewerView(url: url)
+            DocumentFileView(url: url)
         } else {
             DocumentDetailView(documentId: d.id)
         }

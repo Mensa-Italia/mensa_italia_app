@@ -9,5 +9,5 @@ import org.koin.dsl.module
 val documentsModule = module {
     viewModel { AreaDocumentsViewModel() }
     viewModel { (docId: String) -> DocumentDetailViewModel(docId) }
-    viewModel { (url: String) -> PdfViewerViewModel(url) }
+    viewModel { (url: String) -> DocumentViewerViewModel(url) }
 }
