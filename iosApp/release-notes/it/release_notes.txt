@@ -21,3 +21,5 @@ Nel gruppo locale ogni socio può consultare anche gli altri gruppi dal menu in 
 Nelle convenzioni le date di validità si possono di nuovo scegliere e correggere.
 
 Nella scheda di un socio la regione è quella giusta e non più la provincia, e la città compare una volta sola.
+
+Nell'Area documenti si apre tutto: archivi ZIP e RAR con il documento principale già in vista e gli altri file da esplorare, Word, Excel, PowerPoint, email con i loro allegati, testi e immagini con lo zoom libero. Puoi cercare dentro PDF e documenti e condividere qualsiasi file per aprirlo su un altro dispositivo.
