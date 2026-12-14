@@ -3,10 +3,10 @@ package it.mensa.app.services.push
 import android.os.Build
 import com.google.firebase.messaging.FirebaseMessaging
 import it.mensa.app.support.Logger
+import it.mensa.app.support.AppFormat
 import it.mensa.app.support.koinAccess
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.suspendCancellableCoroutine
-import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
@@ -52,7 +52,10 @@ class DeviceRegistrar(
             userId = user.id,
             firebaseToken = token,
             deviceName = deviceName(),
-            language = Locale.getDefault().toLanguageTag(),
+            // La lingua dell'app (quella del catalogo caricato), non quella
+            // del telefono: e' in questa che il server scrive le push.
+            language = koinAccess().i18n.activeLocale()
+                .ifBlank { AppFormat.locale().language },
         )
         if (registered == null) {
             Logger.w("Push", "ensureRegistered", "device non registrato (rete o permessi)")

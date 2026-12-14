@@ -2,6 +2,7 @@ package it.mensa.app.ui.root
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import it.mensa.app.services.push.DeviceRegistrar
 import it.mensa.app.support.LaunchHarness
 import it.mensa.app.support.LocaleManager
 import it.mensa.app.support.Logger
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import org.koin.mp.KoinPlatform
 
 /**
  * RootPhase — sealed hierarchy describing the current top-level phase of the app.
@@ -88,6 +90,9 @@ class RootViewModel(
                     bootstrappedLocale = locale
                     runCatching { i18n.bootstrap(locale) }
                     Logger.i("RootVM", "i18n", "re-bootstrapped for locale: $locale")
+                    // Anche le push cambiano lingua: il server la legge dalla
+                    // riga di questo telefono.
+                    runCatching { KoinPlatform.getKoin().get<DeviceRegistrar>().ensureRegistered() }
                 }
             }
         }

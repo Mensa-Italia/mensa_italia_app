@@ -92,6 +92,9 @@ final class LocaleManager: ObservableObject {
         try? await koin.i18n.bootstrap(preferred: resolved)
         // Defensive bump in case the StateFlow doesn't re-emit (same Ready ref).
         version &+= 1
+        // Anche le push cambiano lingua: il server la legge dalla riga di
+        // questo telefono.
+        Task { await PushTokenStore.shared.ensureRegistered() }
     }
 
     /// Display name for a language tag, in the user's CURRENT active locale

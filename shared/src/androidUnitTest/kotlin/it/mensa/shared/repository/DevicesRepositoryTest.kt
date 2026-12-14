@@ -6,6 +6,7 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import io.ktor.http.ContentType
@@ -13,6 +14,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
+import io.ktor.http.contentType
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import it.mensa.shared.api.PocketBaseClient
@@ -67,6 +69,8 @@ class DevicesRepositoryTest {
                     handler(req)
                 }) {
                     install(ContentNegotiation) { json(json) }
+                    // Come il client vero: i body partono in JSON.
+                    defaultRequest { contentType(ContentType.Application.Json) }
                 },
             ),
         ),
@@ -99,6 +103,45 @@ class DevicesRepositoryTest {
         // E la ricerca deve passare il token come query, o la list rule non
         // mostra le righe degli altri.
         assertTrue(calls.any { it.method == HttpMethod.Get && it.query == "firebase_id" })
+    }
+
+    /**
+     * La lingua delle push e' quella scelta nell'app: se la riga sul server ne
+     * ha un'altra (quella del telefono, o quella di prima del cambio) si
+     * corregge; se e' gia' giusta non si scrive niente.
+     */
+    @Test
+    fun existingRowGetsTheAppLanguageWhenItDiffers() = runTest {
+        val calls = mutableListOf<Call>()
+        val stored = """{ "id": "mine", "user": "user-me", "firebase_id": "$token", "device_name": "iPhone", "language": "en_US" }"""
+        val repo = repo(createInMemoryDb(), calls) { req ->
+            when (req.method) {
+                HttpMethod.Get -> ok(list(stored))
+                HttpMethod.Patch -> ok(stored.replace("en_US", "it"))
+                else -> ok("{}")
+            }
+        }
+
+        val device = repo.ensureRegistered("user-me", token, "iPhone", "it")
+
+        assertEquals("it", device?.language)
+        val patches = calls.filter { it.method == HttpMethod.Patch }
+        assertEquals(listOf("/api/collections/users_devices/records/mine"), patches.map { it.path })
+        assertTrue("\"language\":\"it\"" in patches.single().body, patches.single().body)
+    }
+
+    @Test
+    fun existingRowWithTheSameLanguageIsNotRewritten() = runTest {
+        val calls = mutableListOf<Call>()
+        val stored = """{ "id": "mine", "user": "user-me", "firebase_id": "$token", "device_name": "iPhone", "language": "it" }"""
+        val repo = repo(createInMemoryDb(), calls) { req ->
+            if (req.method == HttpMethod.Get) ok(list(stored)) else ok("{}")
+        }
+
+        repo.ensureRegistered("user-me", token, "iPhone", "it")
+        repo.ensureRegistered("user-me", token, "iPhone", "")
+
+        assertTrue(calls.none { it.method == HttpMethod.Patch })
     }
 
     @Test

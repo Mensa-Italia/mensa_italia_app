@@ -24,6 +24,13 @@ class I18n internal constructor(
     suspend fun bootstrap(preferred: String) = loader.bootstrap(preferred)
 
     /**
+     * La lingua del catalogo caricato adesso (`it`, `en`…), cioe' quella in
+     * cui l'app sta davvero mostrando i testi; vuota prima del primo
+     * [bootstrap]. E' la lingua da dire al server per le push.
+     */
+    fun activeLocale(): String = loader.ready.value?.locale.orEmpty()
+
+    /**
      * Look up `key` in the loaded catalog. If absent, returns `fallback` when
      * provided, otherwise the key itself (so dev can see the unmapped string in UI).
      */

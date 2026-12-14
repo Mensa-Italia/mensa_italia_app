@@ -32,7 +32,7 @@ class DevicesRepository(
                     user = d.user,
                     firebaseId = d.firebaseId,
                     deviceName = d.deviceName,
-                    language = "",
+                    language = d.language,
                     createdAt = d.created.toEpochMilliseconds(),
                     // The server's date, which "Dispositivi" shows: the time
                     // of this fetch made every device look updated today.
@@ -110,8 +110,17 @@ class DevicesRepository(
             .firstOrNull { it.user == userId }
 
         if (existing != null) {
-            upsertRow(existing, language)
-            return existing
+            // La riga c'e' gia': se la lingua dell'app e' cambiata (o la riga
+            // e' nata con quella del telefono) la si corregge, perche' e' la
+            // lingua in cui il server scrive le push. Se non riesce resta la
+            // riga com'e': ci riprova la prossima verifica.
+            val current = if (language.isNotBlank() && existing.language != language) {
+                runCatching { api.updateLanguage(existing.id, language) }.getOrDefault(existing)
+            } else {
+                existing
+            }
+            upsertRow(current, language.ifBlank { current.language })
+            return current
         }
 
         return runCatching { register(userId, firebaseToken, deviceName, language) }.getOrNull()

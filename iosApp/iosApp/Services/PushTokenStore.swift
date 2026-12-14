@@ -64,7 +64,13 @@ final class PushTokenStore {
             return
         }
 
-        let key = "\(user.id)|\(token)"
+        // La lingua dell'app (quella del catalogo caricato), non quella del
+        // telefono: e' in questa che il server scrive le push. Fa parte della
+        // chiave, cosi' un cambio di lingua riallinea la riga.
+        let catalog = koin.i18n.activeLocale()
+        let language = catalog.isEmpty ? AppLocale.tag : catalog
+
+        let key = "\(user.id)|\(token)|\(language)"
         if verifiedInThisSession == key { return }
 
         let deviceName = UIDevice.current.name.isEmpty
@@ -75,7 +81,7 @@ final class PushTokenStore {
             userId: user.id,
             firebaseToken: token,
             deviceName: deviceName,
-            language: Locale.current.identifier
+            language: language
         )
         // Si segna solo ciò che è andato a buon fine: un fallimento di rete
         // deve poter essere ritentato al prossimo foreground.

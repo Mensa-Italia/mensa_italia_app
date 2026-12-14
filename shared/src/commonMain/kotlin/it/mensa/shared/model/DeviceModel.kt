@@ -15,6 +15,8 @@ data class DeviceModel(
     val deviceName: String = "",
     @SerialName("firebase_id")
     val firebaseId: String = "",
+    /** La lingua in cui il server scrive le push per questo dispositivo. */
+    val language: String = "",
     val created: Instant = Instant.fromEpochMilliseconds(0),
     val updated: Instant = Instant.fromEpochMilliseconds(0),
 )
