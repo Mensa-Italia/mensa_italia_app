@@ -46,6 +46,29 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         return true
     }
 
+    // MARK: - Link universali a freddo
+
+    /// Il link con cui la scena nasce (il QR di un francobollo inquadrato con
+    /// la Fotocamera, ad app chiusa). Arriva solo qui, nelle opzioni di
+    /// connessione della scena: SwiftUI non lo passa a `onOpenURL`, che vede
+    /// solo i link arrivati ad app gia' aperta. Si parcheggia in
+    /// `PendingDeepLink` come ogni altro link; la configurazione della scena
+    /// resta quella di SwiftUI.
+    func application(
+        _ application: UIApplication,
+        configurationForConnecting connectingSceneSession: UISceneSession,
+        options: UIScene.ConnectionOptions
+    ) -> UISceneConfiguration {
+        let urls = options.userActivities
+            .filter { $0.activityType == NSUserActivityTypeBrowsingWeb }
+            .compactMap(\.webpageURL)
+            + options.urlContexts.map(\.url)
+        MainActor.assumeIsolated {
+            for url in urls where PendingDeepLink.shared.open(url: url) { break }
+        }
+        return UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
+    }
+
     // MARK: - APNs token
 
     func application(

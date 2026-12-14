@@ -22,6 +22,10 @@ final class PendingDeepLink: ObservableObject {
     /// apre una pagina: apre la conferma che apre anche il lettore QR.
     @Published var stamp: PendingStamp?
 
+    /// L'ultimo link aperto e quando: ad app chiusa lo stesso link puo'
+    /// arrivare sia dalla scena (`AppDelegate`) sia da `onOpenURL`.
+    private var lastOpened: (url: String, at: Date)?
+
     private init() {}
 
     func set(_ t: NotificationTarget) {
@@ -41,6 +45,11 @@ final class PendingDeepLink: ObservableObject {
     @discardableResult
     func open(url: URL) -> Bool {
         guard let link = AppLinkParser.shared.parse(url: url.absoluteString) else { return false }
+        let now = Date()
+        if let last = lastOpened, last.url == url.absoluteString, now.timeIntervalSince(last.at) < 5 {
+            return true
+        }
+        lastOpened = (url.absoluteString, now)
         if let event = link as? AppLink.Event {
             target = .event(event.eventId)
         } else if let stampLink = link as? AppLink.Stamp {
