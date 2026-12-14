@@ -42,13 +42,13 @@ enum PushDeepLinkRouter {
     /// `PendingDeepLink` so a cold-launch tap isn't lost when `MainTabView`
     /// hasn't subscribed yet (mirrors Flutter's `getInitialMessage()` path).
     static func post(target: NotificationTarget) {
-        // Il messaggio degli sviluppatori e gli auguri di compleanno non sono
-        // una pagina: si fermano qui, prima di `PendingDeepLink` e della
+        // Il messaggio degli sviluppatori, gli auguri di compleanno e il wrap
+        // non sono una pagina: si fermano qui, prima di `PendingDeepLink` e della
         // notifica a `MainTabView`, che aprirebbe un suo foglio vuoto sopra
         // la scheda. La richiesta aspetta in :shared che la scheda sia
         // pronta, anche ad app chiusa.
         switch target {
-        case .developerMessage, .birthday:
+        case .developerMessage, .birthday, .wrap:
             Task { @MainActor in
                 // Al tocco su una push ad app chiusa si arriva qui da
                 // `didFinishLaunching`, prima che il database sia pronto, e

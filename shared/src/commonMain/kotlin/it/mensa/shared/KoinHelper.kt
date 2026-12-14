@@ -38,6 +38,7 @@ import it.mensa.shared.medals.MedalsRepository
 import it.mensa.shared.medals.RegionMedalsRepository
 import it.mensa.shared.repository.QuidRepository
 import it.mensa.shared.repository.TicketsRepository
+import it.mensa.shared.repository.WrapRepository
 import it.mensa.shared.spotlight.SpotlightSyncEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -85,6 +86,8 @@ class KoinAccess(
     val changelog: Changelog,
     val developerMessage: DeveloperMessage,
     val birthdayGreeting: BirthdayGreeting,
+    /** Il wrap di fine anno: la scheda in Home e la pagina del lettore. */
+    val wrap: WrapRepository,
 )
 
 fun koinAccess(): KoinAccess = KoinAccess(
@@ -127,6 +130,7 @@ fun koinAccess(): KoinAccess = KoinAccess(
     changelog = KoinPlatform.getKoin().get(),
     developerMessage = KoinPlatform.getKoin().get(),
     birthdayGreeting = KoinPlatform.getKoin().get(),
+    wrap = KoinPlatform.getKoin().get(),
 )
 
 fun appScope(): CoroutineScope =

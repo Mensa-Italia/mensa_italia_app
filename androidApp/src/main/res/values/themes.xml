@@ -14,4 +14,9 @@
     <style name="Theme.MensaApp.Splash" parent="Theme.MensaApp">
         <item name="android:windowBackground">@drawable/launch_background</item>
     </style>
+
+    <!-- Il wrap: il blu del marchio dietro la WebView fin dal primo fotogramma. -->
+    <style name="Theme.MensaApp.Wrap" parent="Theme.MensaApp">
+        <item name="android:windowBackground">@color/wrap_blue</item>
+    </style>
 </resources>

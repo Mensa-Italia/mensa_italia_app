@@ -29,6 +29,9 @@ object PushDeepLinkRouter {
         /** Local office detail */
         data class LocalOffice(val officeId: String) : NotificationTarget()
 
+        /** L'elenco degli eventi (dal wrap: "il prossimo evento vicino a te"). */
+        object EventsList : NotificationTarget()
+
         /** Generic URL (fallback — open in Chrome Custom Tab) */
         data class ExternalUrl(val url: String) : NotificationTarget()
 

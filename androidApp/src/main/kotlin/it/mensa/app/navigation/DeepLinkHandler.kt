@@ -12,6 +12,7 @@ import it.mensa.app.features.quid.QuidRoute
 import it.mensa.app.features.receipts.ReceiptsRoutes
 import it.mensa.app.features.tableport.TableportRoutes
 import it.mensa.app.features.tickets.TicketsRoutes
+import it.mensa.app.features.wrap.WrapActivity
 import it.mensa.app.services.push.PushDeepLinkRouter
 import it.mensa.shared.notifications.AppLink
 import org.koin.mp.KoinPlatform
@@ -104,6 +105,10 @@ object DeepLinkHandler {
                 // Come sopra: gli auguri salgono sopra a quello che c'e'.
                 runCatching { koinAccess().birthdayGreeting.requestShow() }
             }
+            is NotificationTarget.Wrap -> {
+                // Il lettore e' un'Activity sua, a tutto schermo, sopra a quello che c'e'.
+                WrapActivity.open(navController.context, target.wrapId)
+            }
             is NotificationTarget.AccountConfirmation,
             is NotificationTarget.DataExportConfirmation -> {
                 // No navigation — surface the modal approval sheet instead.
@@ -194,6 +199,9 @@ object DeepLinkHandler {
             }
             is PushDeepLinkRouter.NotificationTarget.LocalOffice -> {
                 navController.navigate(LocalOfficesRoutes.detail(target.officeId))
+            }
+            is PushDeepLinkRouter.NotificationTarget.EventsList -> {
+                navController.navigate(EventRoutes.LIST)
             }
             is PushDeepLinkRouter.NotificationTarget.ExternalUrl -> {
                 openUrl(target.url)

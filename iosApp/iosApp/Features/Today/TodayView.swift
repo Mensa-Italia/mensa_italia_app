@@ -56,6 +56,7 @@ struct TodayView: View {
                             headerSection
                             OfflineBanner()
                             membershipCardSection
+                            wrapSection
                             membershipSection
                             birthdaysSection
                         }
@@ -65,6 +66,8 @@ struct TodayView: View {
                         headerSection
                         OfflineBanner()
                         membershipCardSection
+                        // Il wrap di fine anno, subito sotto la tessera.
+                        wrapSection
                         membershipSection
                         // Birthdays sit with the member's things, right under
                         // the membership details — here and unfolded alike.
@@ -83,6 +86,7 @@ struct TodayView: View {
         .task { await medalStore.refresh() }
         .task { await leaderboardStore.refresh() }
         .animation(.smooth, value: ConnectivityStore.shared.isOffline)
+        .animation(.smooth, value: vm.wrap?.id)
         .task {
             // I timbri del passaporto su disco prima che lo si apra: chi lo
             // sfoglia li trova gia' li', come con una cache piena da sempre.
@@ -115,7 +119,8 @@ struct TodayView: View {
             case .accountConfirmation, .dataExportConfirmation:
                 ExAppConfirmationSheet(target: target, onDismiss: { notificationRoute = nil })
             case .member(let id):         MemberDetailView(memberId: id)
-            case .developerMessage, .birthday: EmptyView() // aperto da `openInPlace()`
+            case .eventsList:             EventListView()
+            case .developerMessage, .birthday, .wrap: EmptyView() // aperto da `openInPlace()`
             }
         }
     }
@@ -176,6 +181,20 @@ struct TodayView: View {
         )
         .frame(maxWidth: 420)
         .shadow(color: .black.opacity(0.18), radius: 18, x: 0, y: 8)
+    }
+
+    // MARK: - Wrap
+
+    /// Il recap di fine anno: solo quando il server ne ha uno per il socio.
+    @ViewBuilder
+    private var wrapSection: some View {
+        if let wrap = vm.wrap {
+            WrapCard(wrap: wrap) {
+                WrapPresenter.shared.open(wrapId: wrap.id)
+            }
+            .frame(maxWidth: 420)
+            .transition(.opacity.combined(with: .move(edge: .top)))
+        }
     }
 
     // MARK: - Membership

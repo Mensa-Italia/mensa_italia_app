@@ -11,6 +11,7 @@ import it.mensa.shared.model.EventModel
 import it.mensa.shared.model.NotificationModel
 import it.mensa.shared.model.SigModel
 import it.mensa.shared.model.UserModel
+import it.mensa.shared.model.WrapInfo
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
@@ -65,6 +66,13 @@ class TodayViewModel(
     val hasUpcomingTickets: StateFlow<Boolean> = koin.tickets.observeHasUpcoming()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
+    /**
+     * Il wrap di fine anno, se il server dice che ce n'e' uno: solo allora la
+     * scheda sotto la tessera. Errori di rete e 404 la nascondono e basta.
+     */
+    val wrap: StateFlow<WrapInfo?> = koin.wrap.observeCurrent()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     private var lastLocation: Location? = null
     private var upcomingSnapshot: List<EventModel> = emptyList()
 
@@ -89,6 +97,7 @@ class TodayViewModel(
             // I ticket si scaricavano solo aprendone la pagina: ora che il
             // tasto compare solo con un ticket valido, li scarica la Home.
             launch { runCatching { koin.tickets.refresh() } }
+            launch { runCatching { koin.wrap.current() } }
         }
     }
 
@@ -158,6 +167,7 @@ class TodayViewModel(
             // I ticket si scaricavano solo aprendone la pagina: ora che il
             // tasto compare solo con un ticket valido, li scarica la Home.
             launch { runCatching { koin.tickets.refresh() } }
+            launch { runCatching { koin.wrap.current() } }
         }
     }
 

@@ -41,6 +41,8 @@ struct NotificationDetailView: View {
         case .member:              return tr("notifications.go_member", fallback: "Apri socio")
         case .developerMessage:    return tr("notifications.go_developer_message", fallback: "Leggi il messaggio")
         case .birthday:            return tr("notifications.go_birthday", fallback: "Apri gli auguri")
+        case .wrap:                return tr("notifications.go_wrap", fallback: "Guarda il tuo anno")
+        case .eventsList:          return tr("notifications.go_events", fallback: "Vai agli eventi")
         }
     }
 
@@ -60,7 +62,8 @@ struct NotificationDetailView: View {
         case .accountConfirmation, .dataExportConfirmation:
             ExAppConfirmationSheet(target: t, onDismiss: { target = nil })
         case .member(let id):         MemberDetailView(memberId: id)
-        case .developerMessage, .birthday:EmptyView() // aperto da `openInPlace()`
+        case .eventsList:             EventListView()
+        case .developerMessage, .birthday, .wrap: EmptyView() // aperto da `openInPlace()`
         }
     }
 

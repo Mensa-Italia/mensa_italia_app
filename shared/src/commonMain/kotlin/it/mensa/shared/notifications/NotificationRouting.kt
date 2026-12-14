@@ -36,6 +36,9 @@ object NotificationTargetDeveloperMessage : NotificationTarget()
 /** Gli auguri di compleanno: come il messaggio degli sviluppatori, rimostra la scheda. */
 object NotificationTargetBirthday : NotificationTarget()
 
+/** Il wrap di fine anno: apre il lettore a tutto schermo. Payload `{"type":"wrap","wrap_id":"..."}`. */
+data class NotificationTargetWrap(val wrapId: String) : NotificationTarget()
+
 /**
  * Third-party data-access approval prompt. Payload carries the `ex_apps`
  * record id and the callback URL the host expects a `{"accepted": bool}`
@@ -114,6 +117,7 @@ object NotificationRouter {
             "local_office" -> str("slug")?.let { NotificationTargetLocalOffice(it) }
             "developer_message" -> NotificationTargetDeveloperMessage
             "birthday" -> NotificationTargetBirthday
+            "wrap" -> str("wrap_id")?.let { NotificationTargetWrap(it) }
             "account_confirmation" -> {
                 val appId = str("keyAppId")
                 val url = str("url")
@@ -162,6 +166,7 @@ object NotificationRouter {
         "local_office" -> "building.2"
         "developer_message" -> "megaphone"
         "birthday" -> "birthday.cake"
+        "wrap" -> "sparkles"
         else -> "bell"
     }
 }

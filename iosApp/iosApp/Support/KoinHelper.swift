@@ -37,4 +37,5 @@ enum KoinHelper {
     static var metadata: MetadataRepository { koin.metadata }
     static var i18n: I18n { koin.i18n }
     static var onboarding: OnboardingState { koin.onboarding }
+    static var wrap: WrapRepository { koin.wrap }
 }

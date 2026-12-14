@@ -150,6 +150,16 @@
             </intent-filter>
         </activity>
 
+        <!-- Il wrap di fine anno a tutto schermo (features/wrap). Non esportata:
+             la aprono solo la Home, le push e la lista notifiche. I cambi di
+             configurazione non la ricreano, cosi' la pagina e la musica non
+             ripartono da capo quando si ruota o si cambia tema. -->
+        <activity
+            android:name=".features.wrap.WrapActivity"
+            android:exported="false"
+            android:theme="@style/Theme.MensaApp.Wrap"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density" />
+
         <!-- Media3 playback service -->
         <service
             android:name=".services.audio.PlaybackService"

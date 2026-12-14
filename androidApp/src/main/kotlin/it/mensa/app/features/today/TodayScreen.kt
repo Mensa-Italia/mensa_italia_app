@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -57,6 +58,8 @@ import it.mensa.app.features.today._components.MembershipSection
 import it.mensa.app.features.today._components.NotificationsPreview
 import it.mensa.app.features.today._components.OfflineBanner
 import it.mensa.app.features.today._components.SectionLabel
+import it.mensa.app.features.today._components.WrapCard
+import it.mensa.app.features.wrap.WrapActivity
 import it.mensa.app.support.FilesUrl
 import it.mensa.app.support.RefreshOnReconnect
 import it.mensa.app.support.tr
@@ -70,6 +73,7 @@ import it.mensa.app.ui.shell.MainTab
 import it.mensa.shared.members.Birthday
 import it.mensa.shared.model.NotificationModel
 import it.mensa.shared.model.UserModel
+import it.mensa.shared.model.WrapInfo
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 
@@ -79,10 +83,11 @@ import org.koin.androidx.compose.koinViewModel
  * Sections (matches Swift one-to-one):
  *  1. Greeting (avatar inside the M3 SearchBar — Gmail/Photos pattern)
  *  2. Membership card hero (tap flips it)
- *  3. Membership: expiry, status, tickets (the former Card tab)
- *  4. Today's birthdays (only when someone has one)
- *  5. Next event hero card
- *  6. Notifications preview (max 3 + "see all")
+ *  3. The year-end wrap, right under the card (only while the server has one)
+ *  4. Membership: expiry, status, tickets (the former Card tab)
+ *  5. Today's birthdays (only when someone has one)
+ *  6. Next event hero card
+ *  7. Notifications preview (max 3 + "see all")
  *
  * Design language: M3 Expressive (not Liquid Glass) — tonal containers,
  * SectionHeader with kicker + emphasized title, Card components.
@@ -107,6 +112,7 @@ fun TodayScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val birthdays by viewModel.birthdays.collectAsStateWithLifecycle()
     val hasUpcomingTickets by viewModel.hasUpcomingTickets.collectAsStateWithLifecycle()
+    val wrap by viewModel.wrap.collectAsStateWithLifecycle()
 
     val refreshState = rememberPullToRefreshState()
     val coroutineScope = rememberCoroutineScope()
@@ -183,6 +189,7 @@ fun TodayScreen(
                     TodayContent(
                         uiState = uiState,
                         birthdays = birthdays,
+                        wrap = wrap,
                         hasUpcomingTickets = hasUpcomingTickets,
                         onMemberClick = onMemberClick,
                         onNavigateToTab = onNavigateToTab,
@@ -206,6 +213,7 @@ fun TodayScreen(
 private fun TodayContent(
     uiState: TodayUiState,
     birthdays: List<Birthday>,
+    wrap: WrapInfo?,
     hasUpcomingTickets: Boolean,
     onMemberClick: (String) -> Unit,
     onNavigateToTab: (MainTab) -> Unit,
@@ -254,6 +262,20 @@ private fun TodayContent(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
+            }
+        }
+    }
+
+    // Il wrap di fine anno, subito sotto la tessera: solo quando c'e'.
+    val wrapSection: LazyListScope.() -> Unit = {
+        if (wrap != null) {
+            item(key = "wrap") {
+                val context = LocalContext.current
+                WrapCard(
+                    wrap = wrap,
+                    onOpen = { WrapActivity.open(context, wrap.id) },
+                    modifier = Modifier.padding(horizontal = 20.dp).padding(top = 12.dp),
+                )
             }
         }
     }
@@ -355,6 +377,7 @@ private fun TodayContent(
                     greeting()
                     offline()
                     membershipCard()
+                    wrapSection()
                     membership()
                     birthdaysSection()
                     item(key = "spacer_end") { Spacer(Modifier.height(40.dp)) }
@@ -368,6 +391,7 @@ private fun TodayContent(
                 greeting()
                 offline()
                 membershipCard()
+                wrapSection()
                 membership()
                 birthdaysSection()
                 nextEvent(20.dp)()

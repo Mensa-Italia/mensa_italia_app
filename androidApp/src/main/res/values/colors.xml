@@ -6,6 +6,8 @@
     <color name="mensa_ink">#575656</color>
     <color name="backdrop_dark">#061F2E</color>
     <color name="parchment">#FCFBF7</color>
+    <!-- Fondo del wrap (features/wrap), lo stesso della pagina -->
+    <color name="wrap_blue">#2949A5</color>
 
     <!-- M3 seed-derived light palette (primary family) -->
     <color name="md_theme_light_primary">#184295</color>

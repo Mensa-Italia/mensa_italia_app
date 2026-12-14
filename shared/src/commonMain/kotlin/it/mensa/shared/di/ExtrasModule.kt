@@ -21,6 +21,7 @@ import it.mensa.shared.api.endpoints.ReceiptsApi
 import it.mensa.shared.api.endpoints.SearchApi
 import it.mensa.shared.api.endpoints.SettingsApi
 import it.mensa.shared.api.endpoints.TicketsApi
+import it.mensa.shared.api.endpoints.WrapApi
 import it.mensa.shared.auth.passkey.PasskeyEnrollmentGate
 import it.mensa.shared.auth.passkey.PasskeyRepository
 import it.mensa.shared.config.FeatureFlags
@@ -49,6 +50,7 @@ import it.mensa.shared.repository.PaymentMethodsRepository
 import it.mensa.shared.repository.ReceiptsRepository
 import it.mensa.shared.repository.SearchRepository
 import it.mensa.shared.repository.TicketsRepository
+import it.mensa.shared.repository.WrapRepository
 import it.mensa.shared.sse.RealtimeClient
 import org.koin.dsl.module
 
@@ -73,6 +75,7 @@ val extrasModule = module {
     single { LocalOfficesApi(get()) }
     single { ExAppsApi(get(), get()) }
     single { PasskeyApi(get()) }
+    single { WrapApi(get()) }
 
     // i18n
     single { TranslationLoader(get(), get(), get(), get()) }
@@ -104,6 +107,7 @@ val extrasModule = module {
     single { PodcastsRepository(get()) }
     single { LocalOfficesRepository(get()) }
     single { ExAppsRepository(get(), get()) }
+    single { WrapRepository(get()) }
 
     // Passkey: HTTP + orchestrazione, piu` il gate che decide se proporre
     // l'attivazione dopo un accesso con password.

@@ -93,4 +93,28 @@ class NotificationRouterTest {
     fun dataExportConfirmationHasItsOwnIcon() {
         assertEquals("square.and.arrow.up", NotificationRouter.systemIconName("data_export_confirmation"))
     }
+
+    // ── wrap (contratto del wrap, §4) ────────────────────────────────────────
+
+    @Test
+    fun wrapOpensTheReader() {
+        assertEquals(
+            NotificationTargetWrap("w2026"),
+            NotificationRouter.targetFromData(mapOf("type" to "wrap", "wrap_id" to "w2026")),
+        )
+    }
+
+    @Test
+    fun wrapNeedsItsId() {
+        assertNull(NotificationRouter.targetFromData(mapOf("type" to "wrap")))
+        assertNull(NotificationRouter.targetFromData(mapOf("type" to "wrap", "wrap_id" to "")))
+        assertNull(NotificationRouter.targetFromData(mapOf("type" to "wrap", "wrap_id" to "null")))
+        // `id` generico non basta: il server manda `wrap_id`.
+        assertNull(NotificationRouter.targetFromData(mapOf("type" to "wrap", "id" to "w1")))
+    }
+
+    @Test
+    fun wrapHasItsOwnIcon() {
+        assertEquals("sparkles", NotificationRouter.systemIconName("wrap"))
+    }
 }

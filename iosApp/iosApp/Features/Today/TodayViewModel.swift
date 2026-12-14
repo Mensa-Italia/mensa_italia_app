@@ -20,6 +20,9 @@ final class TodayViewModel {
     var birthdays: [Birthday] = []
     /// Almeno un ticket ancora valido: solo allora "I miei ticket" in Home.
     var hasUpcomingTickets = false
+    /// Il wrap di fine anno, se il server dice che ce n'è uno: solo allora la
+    /// scheda sotto la tessera. Errori di rete e 404 la nascondono e basta.
+    var wrap: WrapInfo?
 
     /// Snapshot eventi (chronological, ascending start) — cached così
     /// quando la posizione utente arriva possiamo ricalcolare `nextEvent`
@@ -47,6 +50,7 @@ final class TodayViewModel {
     private var notifSub: Closeable?
     private var userSub: Closeable?
     private var ticketsSub: Closeable?
+    private var wrapSub: Closeable?
     /// Last user location captured. Re-applied to upcoming events whenever the
     /// cache flow re-emits, so a fresh refresh respects geo-proximity without
     /// a second location request.
@@ -74,6 +78,7 @@ final class TodayViewModel {
         subscribeNotificationsFromCache()
         startUserSubscription()
         subscribeUpcomingTickets()
+        subscribeWrap()
 
         // 2. Best-effort location lookup (non-blocking).
         Task { [weak self] in
@@ -95,7 +100,8 @@ final class TodayViewModel {
             // I ticket si scaricavano solo aprendone la pagina: ora che il
             // tasto compare solo con un ticket valido, li scarica la Home.
             async let _ti: () = { try? await koin.tickets.refresh() }()
-            _ = await (_ev, _no, _ti)
+            async let _wr: () = { _ = try? await koin.wrap.current() }()
+            _ = await (_ev, _no, _ti, _wr)
             // Safety net: clear the spinner once the round-trip is done even
             // if the Flow somehow never emitted (shouldn't happen, but).
             await MainActor.run { self?.loading = false }
@@ -110,7 +116,8 @@ final class TodayViewModel {
         async let _no: () = { try? await koin.notifications.refresh() }()
         async let _bd: () = loadBirthdays()
         async let _ti: () = { try? await koin.tickets.refresh() }()
-        _ = await (_ev, _no, _bd, _ti)
+        async let _wr: () = { _ = try? await koin.wrap.current() }()
+        _ = await (_ev, _no, _bd, _ti, _wr)
     }
 
     private func subscribeUpcomingTickets() {
@@ -119,6 +126,16 @@ final class TodayViewModel {
         ticketsSub = subscribeFlow(flow) { [weak self] (value: KotlinBoolean) in
             Task { @MainActor [weak self] in self?.hasUpcomingTickets = value.boolValue }
         }
+    }
+
+    /// Il wrap dal repository: lo aggiorna `current()` qui sopra e lo toglie
+    /// il lettore se il server risponde che non c'è più.
+    private func subscribeWrap() {
+        wrapSub?.close()
+        let flow = koin.wrap.observeCurrent() as Kotlinx_coroutines_coreFlow
+        wrapSub = subscribeOptionalFlow(flow) { [weak self] (value: WrapInfo?) in
+            Task { @MainActor [weak self] in self?.wrap = value }
+        } onError: { _ in }
     }
 
     private func loadBirthdays() async {

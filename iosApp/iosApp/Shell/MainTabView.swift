@@ -285,7 +285,8 @@ struct MainTabView: View {
         case .accountConfirmation, .dataExportConfirmation:
             EmptyView() // handled directly in .sheet
         case .member(let id):         MemberDetailView(memberId: id)
-        case .developerMessage, .birthday:EmptyView() // aperto da `openInPlace()`
+        case .eventsList:             EventListView()
+        case .developerMessage, .birthday, .wrap: EmptyView() // aperto da `openInPlace()`
         }
     }
 }
@@ -337,6 +338,8 @@ extension NotificationTarget: Identifiable {
         case .member(let id):         return "member:\(id)"
         case .developerMessage:       return "developerMessage"
         case .birthday:               return "birthday"
+        case .wrap(let id):           return "wrap:\(id)"
+        case .eventsList:             return "eventsList"
         }
     }
 }

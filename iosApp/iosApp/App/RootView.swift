@@ -329,6 +329,9 @@ struct RootView: View {
                         // Il messaggio degli sviluppatori, se ce n'è uno non
                         // letto, poi "Novità" una volta per versione.
                         .launchNotices()
+                        // Il wrap di fine anno a tutto schermo, dalla Home,
+                        // dalle push e dalla lista notifiche.
+                        .wrapPresentation()
                 }
             }
         }

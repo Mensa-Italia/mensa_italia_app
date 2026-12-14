@@ -205,11 +205,13 @@ private fun iconFor(kind: ArchiveNodeKind): ImageVector = when (kind) {
  * ha la nostra sessione.
  */
 object DocumentIntents {
-    fun share(context: Context, file: File) {
+    /** [text] e' la didascalia che alcune app (WhatsApp, Telegram) mettono accanto al file. */
+    fun share(context: Context, file: File, text: String? = null) {
         val uri = uriFor(context, file) ?: return
         val send = Intent(Intent.ACTION_SEND).apply {
             type = DocumentFiles.mimeTypeOf(file.name)
             putExtra(Intent.EXTRA_STREAM, uri)
+            text?.takeIf { it.isNotBlank() }?.let { putExtra(Intent.EXTRA_TEXT, it) }
             // Senza ClipData il foglio di condivisione non ha il permesso di leggere il file per l'anteprima.
             clipData = ClipData.newRawUri(file.name, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
