@@ -172,8 +172,8 @@ enum AppLocale {
 
     /// Il calendario dell'utente (fuso del telefono, come `Calendar.current`)
     /// con la lingua dell'app: nomi dei mesi e primo giorno della settimana.
-    static var calendar: Calendar {
-        var cal = Calendar.current
+    static var calendar: Foundation.Calendar {
+        var cal = Foundation.Calendar.current
         cal.locale = current
         return cal
     }
