@@ -183,6 +183,12 @@ fun SearchScreen(
                     AnimatedContent(
                         targetState = uiState.phase,
                         transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
+                        // La dissolvenza solo quando cambia il tipo di fase
+                        // (caricamento → risultati). Con il valore intero come
+                        // chiave, ogni ricostruzione dei risultati ne faceva
+                        // una: all'avvio le cache si aggiornano a raffica e la
+                        // lista lampeggiava finche' non avevano finito.
+                        contentKey = { it::class },
                         modifier = Modifier.fillMaxSize(),
                         label = "SearchPhaseTransition",
                     ) { phase ->
