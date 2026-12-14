@@ -15,13 +15,8 @@ struct DealDetailView: View {
     @State private var confirmDelete = false
     @Environment(\.dismiss) private var dismiss
 
-    private static let dateFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "it_IT")
-        f.dateStyle = .medium
-        f.timeStyle = .none
-        return f
-    }()
+    /// Nella lingua dell'app; calcolato, cosi' segue un cambio di lingua.
+    private static var dateFormatter: DateFormatter { AppLocale.dateFormatter(date: .medium, time: .none) }
 
     /// Mirrors `EventDetailView.canEditEvent`: read the auth StateFlow
     /// **synchronously** so the toolbar is correct on the very first frame

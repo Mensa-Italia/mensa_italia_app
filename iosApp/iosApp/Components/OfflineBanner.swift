@@ -42,10 +42,7 @@ final class ConnectivityStore {
     /// Data e ora dell'ultimo contatto, nella lingua dell'app.
     var lastContactText: String? {
         guard let lastContact else { return nil }
-        let f = DateFormatter()
-        f.locale = Locale(identifier: LocaleManager.shared.activeTag)
-        f.setLocalizedDateFormatFromTemplate("ddMMMyyyyHHmm")
-        return f.string(from: lastContact)
+        return AppLocale.dateFormatter(template: "ddMMMyyyyHHmm").string(from: lastContact)
     }
 }
 

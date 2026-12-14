@@ -17,7 +17,7 @@ import Shared
 final class LocaleManager: ObservableObject {
     static let shared = LocaleManager()
 
-    private static let overrideKey = "app.locale.override"
+    private static var overrideKey: String { AppLocale.overrideKey }
 
     /// Bumped each time `koin.i18n.ready` re-emits (catalog reload after
     /// `bootstrap`). Attach `.id(localeManager.version)` somewhere near the
@@ -39,7 +39,9 @@ final class LocaleManager: ObservableObject {
     private init() {
         let stored = UserDefaults.standard.string(forKey: Self.overrideKey)
         self.override = stored
-        self.activeTag = Self.resolveTag(override: stored)
+        let tag = AppLocale.resolveTag(override: stored)
+        self.activeTag = tag
+        AppLocale.update(tag: tag)
     }
 
     /// Tag the i18n loader should be fed at boot (or after an override change).
@@ -84,8 +86,9 @@ final class LocaleManager: ObservableObject {
         } else {
             UserDefaults.standard.removeObject(forKey: Self.overrideKey)
         }
-        let resolved = Self.resolveTag(override: tag)
+        let resolved = AppLocale.resolveTag(override: tag)
         activeTag = resolved
+        AppLocale.update(tag: resolved)
         try? await koin.i18n.bootstrap(preferred: resolved)
         // Defensive bump in case the StateFlow doesn't re-emit (same Ready ref).
         version &+= 1
@@ -109,8 +112,127 @@ final class LocaleManager: ObservableObject {
         return target.localizedString(forIdentifier: target.identifier)
             ?? target.identifier.capitalized
     }
+}
 
-    private static func resolveTag(override: String?) -> String {
+/// La lingua dell'app per tutto cio' che si formatta per l'utente: date, ore,
+/// mesi, giorni della settimana, date relative, numeri e valute.
+///
+/// Regola unica: il locale e' `Locale(identifier: tag)` della lingua scelta in
+/// Profilo → Lingua (o di quella del telefono, se non c'e' una scelta), senza
+/// regione del dispositivo. Mai `Locale.current`, mai `it_IT` scritto a mano.
+/// Le date per il server (ISO 8601, `en_US_POSIX`) non passano di qui.
+///
+/// Non e' `@MainActor` apposta: la leggono anche view model, formatter e
+/// funzioni libere che non sono isolati. Lo stato e' protetto da un lock e lo
+/// aggiorna `LocaleManager` (all'avvio e a ogni cambio di lingua). I formatter
+/// sono in cache PER LINGUA: un `static let` che tiene il primo formatter
+/// continuerebbe a parlare la lingua di prima dopo un cambio.
+enum AppLocale {
+    private final class State: @unchecked Sendable {
+        private let lock = NSLock()
+        private var _tag: String
+        private var cache: [String: Formatter] = [:]
+
+        init(tag: String) { _tag = tag }
+
+        var tag: String {
+            lock.lock(); defer { lock.unlock() }
+            return _tag
+        }
+
+        func set(_ tag: String) {
+            lock.lock(); defer { lock.unlock() }
+            _tag = tag
+        }
+
+        func formatter<F: Formatter>(_ key: String, make: () -> F) -> F {
+            lock.lock(); defer { lock.unlock() }
+            if let cached = cache[key] as? F { return cached }
+            let made = make()
+            cache[key] = made
+            return made
+        }
+    }
+
+    /// La scelta dell'utente in `UserDefaults` (la scrive `LocaleManager`).
+    static let overrideKey = "app.locale.override"
+
+    private static let state = State(
+        tag: resolveTag(override: UserDefaults.standard.string(forKey: overrideKey))
+    )
+
+    /// Il tag della lingua dell'app (`it`, `en`, …).
+    static var tag: String { state.tag }
+
+    /// Il locale con cui formattare per l'utente.
+    static var current: Locale { Locale(identifier: state.tag) }
+
+    /// Il calendario dell'utente (fuso del telefono, come `Calendar.current`)
+    /// con la lingua dell'app: nomi dei mesi e primo giorno della settimana.
+    static var calendar: Calendar {
+        var cal = Calendar.current
+        cal.locale = current
+        return cal
+    }
+
+    /// Solo `LocaleManager`.
+    static func update(tag: String) { state.set(tag) }
+
+    /// Un `DateFormatter` da un modello di campi (`"dMMMMy"`, `"EEEEdMMMM"`):
+    /// l'ordine e la punteggiatura li decide la lingua ("14 marzo 1988",
+    /// "March 14, 1988"). `timeZone` nil = quello del telefono.
+    static func dateFormatter(template: String, timeZone: TimeZone? = nil) -> DateFormatter {
+        let tag = state.tag
+        return state.formatter("date|\(tag)|t:\(template)|\(timeZone?.identifier ?? "-")") {
+            let f = DateFormatter()
+            f.locale = Locale(identifier: tag)
+            if let timeZone { f.timeZone = timeZone }
+            f.setLocalizedDateFormatFromTemplate(template)
+            return f
+        }
+    }
+
+    /// Un `DateFormatter` con gli stili di sistema (`.medium`, `.full`…).
+    static func dateFormatter(
+        date: DateFormatter.Style,
+        time: DateFormatter.Style,
+        timeZone: TimeZone? = nil
+    ) -> DateFormatter {
+        let tag = state.tag
+        return state.formatter("date|\(tag)|s:\(date.rawValue),\(time.rawValue)|\(timeZone?.identifier ?? "-")") {
+            let f = DateFormatter()
+            f.locale = Locale(identifier: tag)
+            if let timeZone { f.timeZone = timeZone }
+            f.dateStyle = date
+            f.timeStyle = time
+            return f
+        }
+    }
+
+    /// "2 giorni fa", "ieri".
+    static func relativeFormatter(style: RelativeDateTimeFormatter.UnitsStyle = .full) -> RelativeDateTimeFormatter {
+        let tag = state.tag
+        return state.formatter("relative|\(tag)|\(style.rawValue)") {
+            let f = RelativeDateTimeFormatter()
+            f.locale = Locale(identifier: tag)
+            f.unitsStyle = style
+            return f
+        }
+    }
+
+    /// Importi in euro: la valuta resta EUR, separatori e simbolo della lingua.
+    static func euroFormatter() -> NumberFormatter {
+        let tag = state.tag
+        return state.formatter("money|\(tag)") {
+            let f = NumberFormatter()
+            f.locale = Locale(identifier: tag)
+            f.numberStyle = .currency
+            f.currencyCode = "EUR"
+            return f
+        }
+    }
+
+    static func resolveTag(override: String?) -> String {
         if let override, !override.isEmpty { return override }
         // `Locale.current.identifier` reflects the formatting locale (date/
         // number formats) — NOT the user's preferred app language. A user

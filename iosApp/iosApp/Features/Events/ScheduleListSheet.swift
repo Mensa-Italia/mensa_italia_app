@@ -10,19 +10,11 @@ struct ScheduleListSheet: View {
     @State private var addingNew: Bool = false
     @State private var editing: EventScheduleDraftSwift?
 
-    private static let dayHeaderFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "it_IT")
-        f.dateFormat = "EEEE, d MMMM"
-        return f
-    }()
+    /// "lunedì 17 agosto" / "Monday, August 17": nella lingua dell'app.
+    private static var dayHeaderFormatter: DateFormatter { AppLocale.dateFormatter(template: "EEEEdMMMM") }
 
-    private static let timeFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "it_IT")
-        f.dateFormat = "HH:mm"
-        return f
-    }()
+    /// L'ora nel formato della lingua (24 ore in italiano).
+    private static var timeFormatter: DateFormatter { AppLocale.dateFormatter(template: "jmm") }
 
     private var visibleSchedules: [EventScheduleDraftSwift] {
         schedules
@@ -75,7 +67,7 @@ struct ScheduleListSheet: View {
                                     }
                                 }
                             } header: {
-                                Text(Self.dayHeaderFormatter.string(from: group.key).capitalized)
+                                Text(Self.dayHeaderFormatter.string(from: group.key).capitalized(with: AppLocale.current))
                             }
                         }
                     }

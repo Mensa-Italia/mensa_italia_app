@@ -72,7 +72,7 @@ struct LocalOfficeTestDateEditorSheet: View {
                         selection: $date,
                         displayedComponents: [.date, .hourAndMinute]
                     )
-                    .environment(\.locale, Locale(identifier: "it_IT"))
+                    .environment(\.locale, AppLocale.current)
                 }
 
                 Section {

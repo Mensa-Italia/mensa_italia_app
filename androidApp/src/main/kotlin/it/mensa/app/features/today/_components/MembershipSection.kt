@@ -1,5 +1,6 @@
 package it.mensa.app.features.today._components
 
+import it.mensa.app.support.AppFormat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -274,10 +275,7 @@ private fun membershipStatus(user: UserModel): MembershipStatus {
 }
 
 private fun formatExpiry(user: UserModel): String = try {
-    val local = user.expireMembership.toLocalDateTime(TimeZone.currentSystemDefault())
-    val day = local.dayOfMonth.toString().padStart(2, '0')
-    val month = local.monthNumber.toString().padStart(2, '0')
-    "$day/$month/${local.year}"
+    AppFormat.format(user.expireMembership, AppFormat.Skeleton.NUMERIC_DATE_PADDED)
 } catch (_: Exception) {
     "—"
 }

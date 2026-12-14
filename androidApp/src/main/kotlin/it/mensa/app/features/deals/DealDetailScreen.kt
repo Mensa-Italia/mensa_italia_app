@@ -1,5 +1,6 @@
 package it.mensa.app.features.deals
 
+import it.mensa.app.support.AppFormat
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -653,8 +654,8 @@ private fun discountCode(deal: DealModel): String? {
 
 private fun formatInstant(instant: Instant): String {
     return try {
-        val local = instant.toLocalDateTime(TimeZone.currentSystemDefault())
-        "${local.dayOfMonth}/${local.monthNumber}/${local.year}"
+        // Lingua dell'app (Profilo → Lingua), fuso del telefono come prima.
+        AppFormat.format(instant, AppFormat.Skeleton.NUMERIC_DATE_SHORT)
     } catch (_: Exception) { "—" }
 }
 

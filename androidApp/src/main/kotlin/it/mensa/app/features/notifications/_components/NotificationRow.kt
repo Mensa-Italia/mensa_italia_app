@@ -1,5 +1,6 @@
 package it.mensa.app.features.notifications._components
 
+import it.mensa.app.support.AppFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -81,20 +82,9 @@ fun notificationBodyText(n: NotificationModel): String = NotificationText.body(n
 // ─── Relative time helper ─────────────────────────────────────────────────────
 
 fun relativeTime(instant: Instant): String {
-    val now = Clock.System.now()
-    val diff = (now - instant).inWholeSeconds
-    return when {
-        diff < 60 -> "ora"
-        diff < 3600 -> "${diff / 60} min fa"
-        diff < 86400 -> "${diff / 3600} ore fa"
-        diff < 172800 -> "ieri"
-        diff < 604800 -> "${diff / 86400} giorni fa"
-        else -> {
-            val tz = TimeZone.currentSystemDefault()
-            val d = instant.toLocalDateTime(tz)
-            "${d.dayOfMonth}/${d.monthNumber}/${d.year}"
-        }
-    }
+    // Nella lingua dell'app; oltre la settimana la data, come prima.
+    return AppFormat.relative(instant.toEpochMilliseconds(), Clock.System.now().toEpochMilliseconds(), maxDays = 6)
+        ?: AppFormat.format(instant, AppFormat.Skeleton.NUMERIC_DATE_SHORT)
 }
 
 // ─── Row composable ───────────────────────────────────────────────────────────

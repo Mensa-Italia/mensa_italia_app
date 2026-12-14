@@ -127,19 +127,16 @@ private struct CalendarMonthView: View {
     let daysWithEvents: Set<Date>
     let eventCount: (Date) -> Int
 
-    private var calendar: Foundation.Calendar { Foundation.Calendar.current }
+    /// Fuso del telefono, lingua dell'app: primo giorno della settimana e nomi.
+    private var calendar: Foundation.Calendar { AppLocale.calendar }
 
     private var monthTitle: String {
-        let fmt = DateFormatter()
-        fmt.locale = Locale.current
-        fmt.dateFormat = "LLLL yyyy"
-        return fmt.string(from: displayedMonth).capitalized
+        AppLocale.dateFormatter(template: "LLLLyyyy").string(from: displayedMonth)
+            .capitalized(with: AppLocale.current)
     }
 
     private var weekdaySymbols: [String] {
-        let fmt = DateFormatter()
-        fmt.locale = Locale.current
-        let symbols: [String] = fmt.veryShortStandaloneWeekdaySymbols ?? []
+        let symbols: [String] = AppLocale.dateFormatter(template: "d").veryShortStandaloneWeekdaySymbols ?? []
         guard !symbols.isEmpty else { return [] }
         let firstWeekday = calendar.firstWeekday - 1
         let head = Array(symbols[firstWeekday...])

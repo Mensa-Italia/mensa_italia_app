@@ -1,5 +1,6 @@
 package it.mensa.app.features.today._components
 
+import it.mensa.app.support.AppFormat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -90,8 +91,7 @@ fun DealPreviewCard(
 
 private fun kotlinx.datetime.Instant.formatDealDate(): String {
     return try {
-        val local = toLocalDateTime(TimeZone.currentSystemDefault())
-        "${local.dayOfMonth}/${local.monthNumber}/${local.year}"
+        AppFormat.format(this, AppFormat.Skeleton.NUMERIC_DATE_SHORT)
     } catch (e: Exception) {
         "—"
     }

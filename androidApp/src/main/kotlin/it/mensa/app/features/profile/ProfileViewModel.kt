@@ -1,5 +1,6 @@
 package it.mensa.app.features.profile
 
+import it.mensa.app.support.AppFormat
 import it.mensa.app.support.userMessage
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -77,7 +78,7 @@ class ProfileViewModel(
                 val name = if (tag != null) {
                     runCatching {
                         Locale.forLanguageTag(tag)
-                            .getDisplayName(Locale.getDefault())
+                            .getDisplayName(AppFormat.locale())
                             .replaceFirstChar { it.uppercase() }
                     }.getOrDefault(tag)
                 } else {

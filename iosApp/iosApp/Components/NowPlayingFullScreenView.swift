@@ -311,7 +311,7 @@ struct NowPlayingFullScreenView: View {
     }
 
     private static func rateLabel(_ rate: Float) -> String {
-        rate.formatted(.number.precision(.fractionLength(0...2))) + "×"
+        rate.formatted(.number.precision(.fractionLength(0...2)).locale(AppLocale.current)) + "×"
     }
 }
 

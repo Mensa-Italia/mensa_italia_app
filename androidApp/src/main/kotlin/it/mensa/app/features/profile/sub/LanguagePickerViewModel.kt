@@ -1,5 +1,6 @@
 package it.mensa.app.features.profile.sub
 
+import it.mensa.app.support.AppFormat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import it.mensa.app.support.LocaleManager
@@ -44,7 +45,7 @@ class LanguagePickerViewModel(
 
     fun displayName(tag: String): String {
         return try {
-            Locale.forLanguageTag(tag).getDisplayName(Locale.getDefault()).replaceFirstChar { it.uppercase() }
+            Locale.forLanguageTag(tag).getDisplayName(AppFormat.locale()).replaceFirstChar { it.uppercase() }
         } catch (e: Exception) {
             tag
         }

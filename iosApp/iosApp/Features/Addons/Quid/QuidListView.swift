@@ -18,10 +18,7 @@ struct QuidArticleCard: View {
 
     private var relativeDateText: String {
         guard let date = QuidDateParser.parse(article.date) else { return article.date }
-        let formatter = RelativeDateTimeFormatter()
-        formatter.locale = Locale(identifier: "it_IT")
-        formatter.unitsStyle = .full
-        return formatter.localizedString(for: date, relativeTo: Date())
+        return AppLocale.relativeFormatter(style: .full).localizedString(for: date, relativeTo: Date())
     }
 
     var body: some View {

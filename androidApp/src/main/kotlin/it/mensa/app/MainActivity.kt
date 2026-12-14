@@ -25,6 +25,7 @@ import it.mensa.app.services.push.PendingPushTarget
 import it.mensa.app.services.push.PushDeepLinkRouter
 import it.mensa.app.features.leaderboard.LeaderboardPreviewHarness
 import it.mensa.app.support.LaunchHarness
+import it.mensa.app.support.ProvideAppLocale
 import it.mensa.app.support.koinAccess
 import it.mensa.app.support.ThemeManager
 import it.mensa.app.support.ThemeMode
@@ -73,6 +74,9 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
             }
+            // La lingua dell'app (Profilo → Lingua) anche per i componenti di
+            // sistema che leggono la Configuration: DatePicker, TimePicker.
+            ProvideAppLocale {
             MensaTheme(darkTheme = isDark) {
                 // Set default system bar icon appearance based on theme
                 // Content screens (light bg) want dark icons; dark-themed screens override locally
@@ -93,6 +97,7 @@ class MainActivity : ComponentActivity() {
                 } else {
                     MensaApp()
                 }
+            }
             }
         }
     }

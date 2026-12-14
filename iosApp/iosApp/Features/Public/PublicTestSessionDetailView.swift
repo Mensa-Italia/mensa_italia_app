@@ -29,7 +29,7 @@ struct PublicTestSessionDetailView: View {
                         .tracking(1.8)
                         .foregroundStyle(AppTheme.Colors.brandTintAdaptive)
 
-                    Text(italianDate(from: testDate.date))
+                    Text(sessionDateText(from: testDate.date))
                         .font(.system(.largeTitle, design: .serif).weight(.bold))
                         .foregroundStyle(.primary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -271,7 +271,10 @@ struct PublicTestSessionDetailView: View {
         TextFormatters.shared.titleCase(s: s)
     }
 
-    private func italianDate(from instant: Kotlinx_datetimeInstant) -> String {
-        DateFormatters.shared.italianLongDate(instant: instant, includeTime: true)
+    /// "domenica 15 marzo 2026, 17:30" nella lingua dell'app. In UTC come
+    /// sempre: la sessione e' salvata con l'ora locale scritta come UTC.
+    private func sessionDateText(from instant: Kotlinx_datetimeInstant) -> String {
+        AppLocale.dateFormatter(template: "EEEEdMMMMyyyyHHmm", timeZone: TimeZone(identifier: "UTC"))
+            .string(from: Date(timeIntervalSince1970: Double(instant.epochSeconds)))
     }
 }

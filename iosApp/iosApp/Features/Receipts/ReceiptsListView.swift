@@ -4,12 +4,8 @@ import Shared
 struct ReceiptsListView: View {
     @State private var vm = ReceiptsListViewModel()
 
-    private let dateFmt: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "it_IT")
-        f.dateStyle = .medium
-        return f
-    }()
+    /// Nella lingua dell'app; calcolato, cosi' segue un cambio di lingua.
+    private var dateFmt: DateFormatter { AppLocale.dateFormatter(date: .medium, time: .none) }
 
     var body: some View {
         ZStack {

@@ -50,11 +50,8 @@ extension ReceiptModel {
 
     var amountFormatted: String {
         let euros = Double(amount) / 100.0
-        let f = NumberFormatter()
-        f.locale = Locale(identifier: "it_IT")
-        f.numberStyle = .currency
-        f.currencyCode = "EUR"
-        return f.string(from: NSNumber(value: euros)) ?? "€\(euros)"
+        // Euro sempre; separatori e simbolo nella lingua dell'app.
+        return AppLocale.euroFormatter().string(from: NSNumber(value: euros)) ?? "€\(euros)"
     }
 }
 

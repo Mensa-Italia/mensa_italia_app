@@ -1,5 +1,6 @@
 package it.mensa.app.features.today._components
 
+import it.mensa.app.support.AppFormat
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.animateFloat
@@ -268,13 +269,9 @@ private fun formatMemberCode(rawId: String): String {
 private fun Instant.formatExpiryShort(): String {
     if (toEpochMilliseconds() <= 0L) return "—"
     return try {
-        val local = toLocalDateTime(TimeZone.currentSystemDefault())
-        val months = listOf(
-            "GEN", "FEB", "MAR", "APR", "MAG", "GIU",
-            "LUG", "AGO", "SET", "OTT", "NOV", "DIC",
-        )
-        val month = months.getOrElse(local.monthNumber - 1) { "?" }
-        "$month ${local.year}"
+        // "GEN 2027" / "JAN 2027": mese breve della lingua dell'app.
+        val locale = AppFormat.locale()
+        AppFormat.format(this, "MMMy", locale).replace(".", "").uppercase(locale)
     } catch (e: Exception) {
         "—"
     }

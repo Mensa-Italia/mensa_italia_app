@@ -44,11 +44,7 @@ struct ReceiptDetailView: View {
 
     private var dateString: String {
         guard let r = vm.receipt else { return "-" }
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "it_IT")
-        f.dateStyle = .full
-        f.timeStyle = .short
-        return f.string(from: Date(timeIntervalSince1970: Double(r.created.epochSeconds)))
+        return AppLocale.dateFormatter(date: .full, time: .short).string(from: Date(timeIntervalSince1970: Double(r.created.epochSeconds)))
     }
 
     var body: some View {

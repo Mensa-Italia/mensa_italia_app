@@ -1,5 +1,6 @@
 package it.mensa.app.features.localgroup
 
+import kotlinx.datetime.toInstant
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -137,9 +138,13 @@ internal fun personName(raw: String, locale: Locale = AppFormat.locale()): Strin
         .joinToString(" ") { AppFormat.titlecase(it.lowercase(locale), locale) }
 
 /** "03/11/2026" from "2026-11-03" (or the raw text when unreadable). */
-internal fun shortDate(iso: String): String {
+internal fun shortDate(iso: String, locale: Locale = AppFormat.locale()): String {
     val date = LocalGroupDates.parse(iso) ?: return iso
-    return "%02d/%02d/%04d".format(date.dayOfMonth, date.monthNumber, date.year)
+    // Un giorno di calendario, senza ora: si formatta a mezzogiorno UTC in UTC,
+    // cosi' nessun fuso lo sposta al giorno prima.
+    val noon = kotlinx.datetime.LocalDateTime(date.year, date.monthNumber, date.dayOfMonth, 12, 0)
+        .toInstant(kotlinx.datetime.TimeZone.UTC)
+    return AppFormat.format(noon, AppFormat.Skeleton.NUMERIC_DATE_PADDED, java.util.TimeZone.getTimeZone("UTC"), locale)
 }
 
 /** The short name of month [number] (1 to 12) in [locale]: "ott", "nov". */

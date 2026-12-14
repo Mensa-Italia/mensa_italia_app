@@ -4,14 +4,6 @@ import Shared
 struct EventPreviewCard: View {
     let event: EventModel
 
-    private static let dateFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "it_IT")
-        f.dateStyle = .medium
-        f.timeStyle = .short
-        return f
-    }()
-
     private var startDate: Date {
         Date(timeIntervalSince1970: Double(event.whenStart.epochSeconds))
     }
@@ -48,7 +40,7 @@ struct EventPreviewCard: View {
                     }
                 }
 
-                Text(Self.dateFormatter.string(from: startDate))
+                Text(AppLocale.dateFormatter(date: .medium, time: .short).string(from: startDate))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
 

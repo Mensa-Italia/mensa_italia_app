@@ -1,5 +1,6 @@
 package it.mensa.app.features.deals
 
+import it.mensa.app.support.AppFormat
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -564,7 +565,6 @@ private fun DealDatePickerDialog(current: Instant, onPicked: (Instant) -> Unit, 
 
 private fun formatInstantDisplay(instant: Instant): String {
     return try {
-        val local = instant.toLocalDateTime(TimeZone.currentSystemDefault())
-        "${local.dayOfMonth}/${local.monthNumber}/${local.year}"
+        AppFormat.format(instant, AppFormat.Skeleton.NUMERIC_DATE_SHORT)
     } catch (_: Exception) { "—" }
 }

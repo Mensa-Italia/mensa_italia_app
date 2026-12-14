@@ -440,10 +440,7 @@ private struct PassportStampDetailSheet: View {
     }
     private var dateText: String {
         let date = Date(timeIntervalSince1970: Double(stamp.created.epochSeconds))
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "it_IT")
-        f.dateStyle = .long
-        return f.string(from: date)
+        return AppLocale.dateFormatter(date: .long, time: .none).string(from: date)
     }
 
     var body: some View {

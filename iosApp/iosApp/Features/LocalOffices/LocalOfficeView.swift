@@ -177,7 +177,7 @@ struct LocalOfficeView: View {
             }
             Button(tr("local_office.editor.cancel", fallback: "Annulla"), role: .cancel) {}
         } message: { td in
-            Text(italianDate(from: td.date))
+            Text(sessionDateText(from: td.date))
         }
         .alert(
             tr("local_office.links.delete_confirm", fallback: "Vuoi eliminare questa voce?"),
@@ -278,7 +278,7 @@ struct LocalOfficeView: View {
                 GlassCard(padding: 14, cornerRadius: 16) {
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(italianDate(from: td.date))
+                            Text(sessionDateText(from: td.date))
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.primary)
 
@@ -333,8 +333,11 @@ struct LocalOfficeView: View {
         }
     }
 
-    private func italianDate(from instant: Kotlinx_datetimeInstant) -> String {
-        DateFormatters.shared.italianLongDate(instant: instant, includeTime: true)
+    /// "domenica 15 marzo 2026, 17:30" nella lingua dell'app. In UTC come
+    /// sempre: la sessione e' salvata con l'ora locale scritta come UTC.
+    private func sessionDateText(from instant: Kotlinx_datetimeInstant) -> String {
+        AppLocale.dateFormatter(template: "EEEEdMMMMyyyyHHmm", timeZone: TimeZone(identifier: "UTC"))
+            .string(from: Date(timeIntervalSince1970: Double(instant.epochSeconds)))
     }
 
     // MARK: - Events section

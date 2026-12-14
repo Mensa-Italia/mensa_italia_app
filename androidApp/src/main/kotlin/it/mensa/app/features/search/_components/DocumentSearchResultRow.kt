@@ -1,5 +1,6 @@
 package it.mensa.app.features.search._components
 
+import it.mensa.app.support.AppFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -110,7 +111,6 @@ private fun iconForExtension(filename: String): ImageVector {
 
 private fun formatDocDate(document: DocumentModel): String {
     return try {
-        val local = document.created.toLocalDateTime(TimeZone.currentSystemDefault())
-        "%02d/%02d/%d".format(local.dayOfMonth, local.monthNumber, local.year)
+        AppFormat.format(document.created, AppFormat.Skeleton.NUMERIC_DATE_PADDED)
     } catch (e: Exception) { "" }
 }

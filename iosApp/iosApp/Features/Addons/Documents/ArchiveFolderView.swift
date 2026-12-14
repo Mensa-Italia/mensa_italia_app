@@ -107,7 +107,8 @@ struct ArchiveFolderList: View {
         if node.isDirectory {
             return tr("addons.documents.folder_items", fallback: "{count} elementi", ["count": String(node.size)])
         }
-        return ByteCountFormatter.string(fromByteCount: node.size, countStyle: .file)
+        // "1,2 MB" / "1.2 MB": separatore decimale della lingua dell'app.
+        return node.size.formatted(.byteCount(style: .file).locale(AppLocale.current))
     }
 
     private func symbol(for kind: ArchiveNodeKind) -> String {

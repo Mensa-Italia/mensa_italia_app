@@ -1,5 +1,6 @@
 package it.mensa.app.features.search._components
 
+import it.mensa.app.support.AppFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -128,7 +129,6 @@ fun EventSearchResultRow(
 
 private fun formatEventDate(event: EventModel): String {
     return try {
-        val local = event.whenStart.toLocalDateTime(TimeZone.currentSystemDefault())
-        "%02d/%02d/%d".format(local.dayOfMonth, local.monthNumber, local.year)
+        AppFormat.format(event.whenStart, AppFormat.Skeleton.NUMERIC_DATE_PADDED)
     } catch (e: Exception) { "" }
 }

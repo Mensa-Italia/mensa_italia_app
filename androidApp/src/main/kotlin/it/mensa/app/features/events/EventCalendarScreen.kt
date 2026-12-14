@@ -145,8 +145,10 @@ private fun CalendarMonthGrid(
     val monthTitle = remember(displayedMonthMillis, locale) {
         AppFormat.titlecase(monthTitleFormatter.format(Date(displayedMonthMillis)), locale)
     }
-    val weekdays = listOf("L", "M", "M", "G", "V", "S", "D")
-    val days = remember(displayedMonthMillis) { buildMonthDays(displayedMonthMillis) }
+    // Iniziali e primo giorno della settimana della lingua dell'app.
+    val weekdays = remember(locale) { AppFormat.narrowWeekdays(locale) }
+    val firstDay = remember(locale) { AppFormat.firstDayOfWeek(locale) }
+    val days = remember(displayedMonthMillis, firstDay) { buildMonthDays(displayedMonthMillis, firstDay) }
 
     Column(modifier = modifier) {
         // Month header
@@ -226,11 +228,12 @@ private fun CalendarMonthGrid(
     }
 }
 
-private fun buildMonthDays(monthStartMillis: Long): List<Pair<Long, Boolean>> {
+private fun buildMonthDays(monthStartMillis: Long, weekStart: Int): List<Pair<Long, Boolean>> {
     val cal = Calendar.getInstance().apply { timeInMillis = monthStartMillis; set(Calendar.DAY_OF_MONTH, 1) }
-    // Start of the calendar grid: Monday of the week containing the 1st
+    // Start of the calendar grid: the first day of the week ([weekStart],
+    // from the app language) of the week containing the 1st
     val firstDayOfWeek = cal.get(Calendar.DAY_OF_WEEK) // 1=Sunday, 2=Monday...
-    val leadingDays = (firstDayOfWeek - Calendar.MONDAY + 7) % 7
+    val leadingDays = (firstDayOfWeek - weekStart + 7) % 7
     val gridCal = Calendar.getInstance().apply { timeInMillis = cal.timeInMillis; add(Calendar.DAY_OF_MONTH, -leadingDays) }
 
     val result = mutableListOf<Pair<Long, Boolean>>()

@@ -55,20 +55,15 @@ struct LocalGroupMonthlyCharts: View {
     /// The rows cover two calendar years: labels carry the year.
     private let spansYears: Bool
 
+    // Nella lingua dell'app (`AppLocale`), calcolati e non `static let`:
+    // un formatter tenuto la prima volta resterebbe nella lingua di allora.
     /// "ott": the axis label when every month is in the same year.
-    private static let monthFormatter = italianFormatter("MMM")
+    private static var monthFormatter: DateFormatter { AppLocale.dateFormatter(template: "MMM") }
     /// "ott 25": the axis label when the rows span two years (the server sends
     /// the previous season too), so October 2025 and October 2026 stay apart.
-    private static let monthYearFormatter = italianFormatter("MMM yy")
+    private static var monthYearFormatter: DateFormatter { AppLocale.dateFormatter(template: "MMMyy") }
     /// "ottobre 2025": the first month, for the charts' range.
-    private static let sinceFormatter = italianFormatter("LLLL yyyy")
-
-    private static func italianFormatter(_ format: String) -> DateFormatter {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "it_IT")
-        f.dateFormat = format
-        return f
-    }
+    private static var sinceFormatter: DateFormatter { AppLocale.dateFormatter(template: "LLLLyyyy") }
 
     /// `rows` oldest first, as the repository returns them.
     init(rows: [LocalOfficeMonthlyStatsModel]) {

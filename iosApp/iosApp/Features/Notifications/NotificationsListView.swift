@@ -375,10 +375,7 @@ struct NotificationListRow: View {
 
     private var relative: String {
         let d = Date(timeIntervalSince1970: Double(notification.created.epochSeconds))
-        let f = RelativeDateTimeFormatter()
-        f.locale = Locale(identifier: "it_IT")
-        f.unitsStyle = .short
-        return f.localizedString(for: d, relativeTo: Date())
+        return AppLocale.relativeFormatter(style: .short).localizedString(for: d, relativeTo: Date())
     }
 
     private var iconName: String { notificationSystemIcon(for: notification) }

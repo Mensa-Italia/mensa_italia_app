@@ -909,10 +909,8 @@ struct SearchView: View {
     }
 
     private func documentDateString(_ doc: DocumentModel) -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "it_IT")
-        f.dateStyle = .medium
-        return f.string(from: Date(timeIntervalSince1970: Double(doc.created.epochSeconds)))
+        AppLocale.dateFormatter(date: .medium, time: .none)
+            .string(from: Date(timeIntervalSince1970: Double(doc.created.epochSeconds)))
     }
 }
 

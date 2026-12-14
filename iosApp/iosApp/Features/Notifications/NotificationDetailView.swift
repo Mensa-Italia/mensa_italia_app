@@ -19,7 +19,7 @@ struct NotificationDetailView: View {
                 .weekday(.wide)
                 .day().month(.wide).year()
                 .hour().minute()
-                .locale(Locale(identifier: "it_IT"))
+                .locale(AppLocale.current)
         )
     }
 

@@ -351,11 +351,7 @@ struct QuidArticleView: View {
 
     private func longDate(from iso: String) -> String {
         guard let date = QuidDateParser.parse(iso) else { return iso }
-        let fmt = DateFormatter()
-        fmt.locale = Locale(identifier: "it_IT")
-        fmt.dateStyle = .long
-        fmt.timeStyle = .none
-        return fmt.string(from: date)
+        return AppLocale.dateFormatter(date: .long, time: .none).string(from: date)
     }
 
     // MARK: - Audio integration

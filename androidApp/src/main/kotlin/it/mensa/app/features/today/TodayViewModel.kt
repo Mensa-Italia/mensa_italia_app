@@ -1,5 +1,6 @@
 package it.mensa.app.features.today
 
+import it.mensa.app.support.AppFormat
 import android.location.Location
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -218,19 +219,9 @@ class TodayViewModel(
 
 private fun buildFormattedDate(): String {
     return try {
-        val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
-        // ordinal: Mon=0, Tue=1, Wed=2, Thu=3, Fri=4, Sat=5, Sun=6
-        val dayNames = listOf(
-            "LUNEDÌ", "MARTEDÌ", "MERCOLEDÌ",
-            "GIOVEDÌ", "VENERDÌ", "SABATO", "DOMENICA",
-        )
-        val monthNames = listOf(
-            "GENNAIO", "FEBBRAIO", "MARZO", "APRILE", "MAGGIO", "GIUGNO",
-            "LUGLIO", "AGOSTO", "SETTEMBRE", "OTTOBRE", "NOVEMBRE", "DICEMBRE",
-        )
-        val dayName = dayNames.getOrElse(now.dayOfWeek.ordinal) { "" }
-        val monthName = monthNames.getOrElse(now.monthNumber - 1) { "" }
-        "$dayName ${now.dayOfMonth} $monthName"
+        // "LUNEDÌ 17 AGOSTO" nella lingua dell'app.
+        val locale = AppFormat.locale()
+        AppFormat.format(Clock.System.now(), AppFormat.Skeleton.WEEKDAY_DAY_MONTH, locale).uppercase(locale)
     } catch (e: Exception) {
         ""
     }

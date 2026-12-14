@@ -1,5 +1,6 @@
 package it.mensa.app.features.profile._components
 
+import it.mensa.app.support.AppFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -216,14 +217,11 @@ private fun MetricBlock(
 
 private fun formatShortMonthYear(epochMillis: Long): String {
     return try {
-        val instant = kotlinx.datetime.Instant.fromEpochMilliseconds(epochMillis)
-        val local = instant.toLocalDateTime(TimeZone.currentSystemDefault())
-        val months = listOf(
-            "GEN", "FEB", "MAR", "APR", "MAG", "GIU",
-            "LUG", "AGO", "SET", "OTT", "NOV", "DIC",
-        )
-        val month = months.getOrElse(local.monthNumber - 1) { "?" }
-        "$month ${local.year % 100}"
+        // "GEN 26" in italiano, "JAN 26" in inglese: mese breve della lingua dell'app.
+        val locale = AppFormat.locale()
+        AppFormat.format(java.util.Date(epochMillis), AppFormat.Skeleton.MONTH_SHORT_YEAR, locale)
+            .replace(".", "")
+            .uppercase(locale)
     } catch (e: Exception) {
         "—"
     }

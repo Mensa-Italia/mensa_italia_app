@@ -40,22 +40,8 @@ object QuidDateParser {
      */
     fun relativeDateText(raw: String): String {
         val date = parse(raw) ?: return raw
-        val now = System.currentTimeMillis()
-        val diffMs = now - date.time
-        val diffMin = diffMs / 60_000
-        val diffHours = diffMs / 3_600_000
-        val diffDays = diffMs / 86_400_000
-
-        return when {
-            diffMin < 1 -> "adesso"
-            diffMin < 60 -> "circa ${diffMin}m fa"
-            diffHours < 24 -> "circa ${diffHours}h fa"
-            diffDays == 1L -> "ieri"
-            diffDays < 7 -> "${diffDays} giorni fa"
-            diffDays < 30 -> "${diffDays / 7} sett. fa"
-            diffDays < 365 -> "${diffDays / 30} mesi fa"
-            else -> "${diffDays / 365} ann. fa"
-        }
+        // Nella lingua dell'app (ICU): "2 giorni fa", "2 days ago".
+        return AppFormat.relative(date.time) ?: raw
     }
 
     /**

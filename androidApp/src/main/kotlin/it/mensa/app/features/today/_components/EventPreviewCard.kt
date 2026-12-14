@@ -1,5 +1,6 @@
 package it.mensa.app.features.today._components
 
+import it.mensa.app.support.AppFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -200,13 +201,7 @@ private fun MetaChip(
 
 private fun kotlinx.datetime.Instant.formatEventDate(): String {
     return try {
-        val local = toLocalDateTime(TimeZone.currentSystemDefault())
-        val months = listOf(
-            "gen", "feb", "mar", "apr", "mag", "giu",
-            "lug", "ago", "set", "ott", "nov", "dic",
-        )
-        val month = months.getOrElse(local.monthNumber - 1) { "?" }
-        "${local.dayOfMonth} $month ${local.year}"
+        AppFormat.format(this, AppFormat.Skeleton.DAY_MONTH_YEAR)
     } catch (e: Exception) {
         "—"
     }

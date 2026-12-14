@@ -1,5 +1,6 @@
 package it.mensa.app.features.today._components
 
+import it.mensa.app.support.AppFormat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -241,24 +242,8 @@ private fun NotificationModel.iconForKind(): ImageVector {
 // ─── Time formatting ─────────────────────────────────────────────────────────
 
 private fun kotlinx.datetime.Instant.timeAgo(): String {
-    val nowMs = Clock.System.now().toEpochMilliseconds()
-    val diffMs = nowMs - toEpochMilliseconds()
-    val diffMin = diffMs / 60_000
-    val diffHour = diffMin / 60
-    val diffDay = diffHour / 24
-    val diffWeek = diffDay / 7
-
-    return when {
-        diffMin < 1 -> "Adesso"
-        diffMin < 60 -> "${diffMin} min fa"
-        diffHour < 24 -> "${diffHour}h fa"
-        diffDay == 1L -> "Ieri"
-        diffDay < 7 -> "${diffDay} giorni fa"
-        diffWeek == 1L -> "1 settimana fa"
-        diffWeek < 4 -> "$diffWeek settimane fa"
-        else -> {
-            val local = toLocalDateTime(TimeZone.currentSystemDefault())
-            "${local.dayOfMonth}/${local.monthNumber}/${local.year}"
-        }
-    }
+    // Nella lingua dell'app; dalla quarta settimana la data, come prima.
+    return AppFormat.relative(toEpochMilliseconds(), Clock.System.now().toEpochMilliseconds(), maxDays = 27)
+        ?.let { AppFormat.titlecase(it) }
+        ?: AppFormat.format(this, AppFormat.Skeleton.NUMERIC_DATE_SHORT)
 }

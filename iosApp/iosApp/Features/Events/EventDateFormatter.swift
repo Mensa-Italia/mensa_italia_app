@@ -3,36 +3,16 @@ import Shared
 
 /// Shared date helpers used across the Events module.
 enum EventDateUtil {
-    static let fullFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "it_IT")
-        f.dateStyle = .full
-        f.timeStyle = .short
-        return f
-    }()
+    // Calcolati e non `static let`: un formatter tenuto la prima volta
+    // resterebbe nella lingua di allora. La cache per lingua e' in `AppLocale`.
+    static var fullFormatter: DateFormatter { AppLocale.dateFormatter(date: .full, time: .short) }
 
-    static let mediumFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "it_IT")
-        f.dateStyle = .medium
-        f.timeStyle = .short
-        return f
-    }()
+    static var mediumFormatter: DateFormatter { AppLocale.dateFormatter(date: .medium, time: .short) }
 
-    static let dayMonthFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "it_IT")
-        f.dateFormat = "d MMM"
-        return f
-    }()
+    /// Giorno e mese abbreviato ("12 mar", "Mar 12").
+    static var dayMonthFormatter: DateFormatter { AppLocale.dateFormatter(template: "dMMM") }
 
-    static let timeFormatter: DateFormatter = {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "it_IT")
-        f.timeStyle = .short
-        f.dateStyle = .none
-        return f
-    }()
+    static var timeFormatter: DateFormatter { AppLocale.dateFormatter(date: .none, time: .short) }
 
     static func date(_ instant: Kotlinx_datetimeInstant) -> Date {
         Date(timeIntervalSince1970: Double(instant.epochSeconds))

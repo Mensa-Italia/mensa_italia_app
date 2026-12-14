@@ -93,11 +93,8 @@ fun StampDetailSheet(
             if (seconds > 0) {
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    // Locale dell'app. Su iOS le date sono formattate con un
-                    // `Locale("it_IT")` scritto a mano, qui e in un'altra
-                    // decina di schermate: e' una cosa da sistemare in blocco,
-                    // non replicando l'errore su Android.
-                    text = AppFormat.format(Date(seconds * 1000L), "d MMMM y"),
+                    // Locale dell'app, ordine dei campi della lingua.
+                    text = AppFormat.format(Date(seconds * 1000L), AppFormat.Skeleton.DAY_MONTH_LONG_YEAR),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,

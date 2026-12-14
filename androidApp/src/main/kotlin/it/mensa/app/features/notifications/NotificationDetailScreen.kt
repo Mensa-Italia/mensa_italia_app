@@ -1,5 +1,7 @@
 package it.mensa.app.features.notifications
 
+import it.mensa.app.support.rememberAppLocale
+import it.mensa.app.support.AppFormat
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -108,14 +110,9 @@ private fun NotificationDetailContent(
     val body = remember(notification.id, notification.tr) { notificationBodyText(notification) }
     val target = remember(notification.id) { notificationTarget(notification) }
 
-    val formattedDate = remember(notification.created) {
-        val tz = TimeZone.currentSystemDefault()
-        val dt = notification.created.toLocalDateTime(tz)
-        val days = arrayOf("lunedi", "martedi", "mercoledi", "giovedi", "venerdi", "sabato", "domenica")
-        val months = arrayOf("gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre")
-        val day = days.getOrNull(dt.dayOfWeek.ordinal) ?: ""
-        val month = months.getOrNull(dt.monthNumber - 1) ?: ""
-        "$day ${dt.dayOfMonth} $month ${dt.year}, ${dt.hour.toString().padStart(2, '0')}:${dt.minute.toString().padStart(2, '0')}"
+    val locale = rememberAppLocale()
+    val formattedDate = remember(notification.created, locale) {
+        AppFormat.format(notification.created, AppFormat.Skeleton.FULL_WITH_TIME, locale)
     }
 
     Column(modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {

@@ -341,6 +341,9 @@ struct RootView: View {
         // against the freshly-loaded catalog. Heavy-handed but correct, and
         // language changes happen at most a handful of times per session.
         .id(locale.version)
+        // Date, ore, mesi, `DatePicker`, `Text(date, style:)` e `.formatted()`
+        // nella lingua dell'app, non in quella del telefono: vedi `AppLocale`.
+        .environment(\.locale, Locale(identifier: locale.activeTag))
         .task {
             // Always bootstrap i18n, even in preview modes, so the translation
             // catalog is loaded for tr() lookups.

@@ -324,8 +324,7 @@ struct MemberDetailView: View {
     private func birthdateText(_ instant: Kotlinx_datetimeInstant) -> String {
         let ms = instant.toEpochMilliseconds()
         let date = Date(timeIntervalSince1970: TimeInterval(ms) / 1000.0)
-        let fmt = DateFormatter()
-        fmt.dateFormat = "dd MMMM yyyy"
-        return fmt.string(from: date)
+        // "14 marzo 1988" / "March 14, 1988": lingua dell'app, non del telefono.
+        return AppLocale.dateFormatter(template: "ddMMMMyyyy").string(from: date)
     }
 }
