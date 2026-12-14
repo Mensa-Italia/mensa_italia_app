@@ -23,3 +23,9 @@ Nelle convenzioni le date di validità si possono di nuovo scegliere e corregger
 Nella scheda di un socio la regione è quella giusta e non più la provincia, e la città compare una volta sola.
 
 Nell'Area documenti si apre tutto: archivi ZIP e RAR con il documento principale già in vista e gli altri file da esplorare, Word, Excel, PowerPoint, email con i loro allegati, testi e immagini con lo zoom libero. Puoi cercare dentro PDF e documenti e condividere qualsiasi file per aprirlo su un altro dispositivo.
+
+Date, orari e importi seguono la lingua scelta nell'app, e anche le notifiche arrivano in quella lingua.
+
+Il QR di un timbro inquadrato con la fotocamera apre la conferma anche ad app chiusa, e nella conferma il timbro si vede intero.
+
+Su Android la ricerca non lampeggia più nei primi secondi dopo l'apertura dell'app.
