@@ -419,6 +419,12 @@ private fun rememberDeviceTilt(): State<Offset> {
                     SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
                     SensorManager.getOrientation(rotationMatrix, orientation)
                     // orientation[1] = pitch (radians), orientation[2] = roll (radians)
+                    // Telefono perfettamente in verticale (l'emulatore lo e'
+                    // sempre): l'asin del beccheggio riceve un valore appena
+                    // oltre 1 e da' NaN. Un NaN nella rotazione del livello fa
+                    // sparire la tessera, e una volta nella media non se ne va
+                    // piu': quella lettura si scarta.
+                    if (!orientation[1].isFinite() || !orientation[2].isFinite()) return
                     val pitchNorm = (orientation[1] / 0.6f).coerceIn(-1f, 1f)
                     val rollNorm = (orientation[2] / 0.6f).coerceIn(-1f, 1f)
                     smoothedX = smoothedX + alpha * (rollNorm - smoothedX)
