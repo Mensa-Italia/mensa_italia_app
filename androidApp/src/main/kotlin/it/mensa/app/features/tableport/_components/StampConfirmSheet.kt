@@ -2,8 +2,6 @@ package it.mensa.app.features.tableport._components
 
 import it.mensa.app.support.userMessage
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,10 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -57,9 +51,8 @@ import kotlinx.coroutines.launch
  * StampConfirmSheet — M3 Expressive bottom sheet shown after a successful QR scan.
  *
  * Visual identity: warm parchment-ish bottom sheet (surfaceContainerLow) with
- * the stamp framed by a brand cyan "seal" ring that springs into place using
- * springHeroOvershoot. KickerLabel discipline + emphasized headline + primary
- * action button.
+ * the whole stamp, unframed. KickerLabel discipline + emphasized headline +
+ * primary action button.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -276,52 +269,13 @@ private fun ErrorContent(message: String, onClose: () -> Unit) {
 
 @Composable
 private fun SealedStampPreview(stamp: StampModel) {
-    // Ring scales in with overshoot — "stamping" feel
-    val ringScale by animateFloatAsState(
-        targetValue = 1f,
-        animationSpec = MensaMotion.springHeroOvershoot,
-        label = "sealRing",
-    )
-
-    val secondary = MaterialTheme.colorScheme.secondary
+    // Il timbro intero, com'e': niente cornice ne' fondo, e `Fit` perche' un
+    // ritaglio gli tagliava i bordi. Riquadro fisso, cosi' il foglio non salta
+    // quando arriva l'immagine.
     Box(
-        modifier = Modifier.size(176.dp),
+        modifier = Modifier.size(220.dp),
         contentAlignment = Alignment.Center,
     ) {
-        // Outer halo ring — cyan to gold gradient
-        Canvas(
-            modifier = Modifier
-                .fillMaxSize()
-                .scale(ringScale),
-        ) {
-            val stroke = 3.dp.toPx()
-            drawRoundRect(
-                brush = Brush.sweepGradient(
-                    colors = listOf(
-                        secondary,
-                        PassportPalette.goldHi,
-                        secondary,
-                        PassportPalette.gold,
-                        secondary,
-                    ),
-                ),
-                cornerRadius = CornerRadius(40.dp.toPx()),
-                style = Stroke(width = stroke),
-            )
-            // Inner thin gold rule
-            drawRoundRect(
-                color = PassportPalette.gold.copy(alpha = 0.55f),
-                topLeft = androidx.compose.ui.geometry.Offset(8.dp.toPx(), 8.dp.toPx()),
-                size = androidx.compose.ui.geometry.Size(
-                    size.width - 16.dp.toPx(),
-                    size.height - 16.dp.toPx(),
-                ),
-                cornerRadius = CornerRadius(32.dp.toPx()),
-                style = Stroke(width = 0.9f),
-            )
-        }
-
-        // Stamp image clipped to a rounded square
         if (stamp.image.isNotEmpty()) {
             val url = FilesUrl.build(
                 collection = "stamp", // al singolare: con "stamps" il file era un 404
@@ -332,10 +286,8 @@ private fun SealedStampPreview(stamp: StampModel) {
             CachedAsyncImage(
                 model = url,
                 contentDescription = stamp.description,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(128.dp)
-                    .clip(RoundedCornerShape(24.dp)),
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize(),
             )
         } else {
             // Fallback — parchment chip with monogram, mirrors PassportDecal

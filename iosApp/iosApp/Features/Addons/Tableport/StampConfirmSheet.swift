@@ -54,13 +54,17 @@ struct StampConfirmSheet: View {
                             filename: stamp.image,
                             thumb: PassportLayout.detailThumb
                        ) {
+                        // Il timbro intero, com'e': niente riquadro ne' fondo,
+                        // e `.fit` perche' un ritaglio gli tagliava i bordi.
                         CachedAsyncImage(url: url) { img in
-                            img.resizable().aspectRatio(contentMode: .fill)
+                            img.resizable().aspectRatio(contentMode: .fit)
                         } placeholder: {
-                            AppTheme.brandGradient
+                            ProgressView()
                         }
-                        .frame(height: 220)
-                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        // Riquadro fisso: il foglio non salta quando arriva l'immagine.
+                        .frame(width: 260, height: 260)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityHidden(true)
                     }
 
                     Text(stamp.description_.isEmpty ? stamp.id : stamp.description_)
